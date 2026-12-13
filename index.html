@@ -110,6 +110,34 @@ select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6
 @media(max-width:600px){.gpsinfo{left:10px;right:10px;top:auto;bottom:48px;max-width:none}.gpson .legend{display:none}}
 .tlg td:first-child{white-space:nowrap;width:48px}
 .legend[hidden]{display:none}
+.mbtn[aria-pressed=true]{background:#7a3fd1;color:#fff;border-color:#7a3fd1}
+.drawbar{position:absolute;left:50%;transform:translateX(-50%);bottom:28px;z-index:600;width:min(620px,calc(100% - 20px));background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px #0004;padding:10px 12px;display:grid;gap:8px}
+.drawbar[hidden]{display:none}
+.dhint{margin:0;font-size:14px;color:var(--mute)}.dhint[hidden]{display:none}
+.dstats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.dstats:empty{display:none}
+#drawProf{width:100%;height:48px;display:block}
+.dbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dbtns .sp{flex:1}
+.dbtns button{min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:4px 10px;font-size:14px}
+.dbtns button:disabled{opacity:.4}
+.dbtns .i{display:none}
+.dbtns button.warnq{background:#c0392b;border-color:#c0392b;color:#fff}
+.dbtns button.pri{background:#7a3fd1;border-color:#7a3fd1;color:#fff;font-weight:600}
+.drawing .legend{display:none}
+.drawing .leaflet-container{cursor:crosshair}
+.drawing .leaflet-pane > svg path.leaflet-interactive{pointer-events:none}
+.vx{background:none;border:0}
+.vx::after{content:'';position:absolute;inset:8px;border-radius:50%;background:#fff;border:3px solid #7a3fd1;box-sizing:border-box}
+.vx.first::after{border-color:#1f9d55}.vx.last::after{border-color:#d2462a}
+.vx.sel::after{inset:6px;background:#7a3fd1;border-color:#fff;box-shadow:0 0 0 2px #7a3fd1}
+.vx.mid::after{inset:10px;background:#7a3fd1;border:2px solid #fff;opacity:.55}
+.crd{display:block;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}
+.cpy{margin-left:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:7px;padding:2px 8px;font-size:12px;min-height:28px;vertical-align:middle}
+.crdlist{display:grid;gap:10px}.crdlist small{color:var(--mute);display:block}
+.gcrd{font-variant-numeric:tabular-nums}
+.ptinfo{display:grid;gap:6px;font-size:14px}.ptinfo .pth{font-weight:700;font-size:15px}
+.btn.sm{min-height:36px;padding:4px 10px;font-size:13px;text-decoration:none;display:inline-flex;align-items:center}
+.btn.warnb{background:#c0392b;color:#fff;border-color:#c0392b}
+@media(max-width:600px){.drawbar{bottom:40px;padding:8px 10px;gap:6px}.dbtns .t{display:none}.dbtns .i{display:inline}.dbtns .sp{display:none}.dbtns button{min-width:40px;padding:4px 8px}#drawProf{height:34px}.dstats{font-size:13px;gap:2px 10px}.drawing .gpsinfo{top:92px;bottom:auto;left:64px;right:64px;font-size:12px}.drawing .gpsinfo .near{display:none}}
 .legend .sw{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
 .pin{display:grid;place-items:center}
 .pin .sym{width:16px;height:16px;box-shadow:0 0 0 2px #fff,0 1px 4px #0006}
@@ -255,7 +283,7 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
     </div>
    </div>
   </div>
-  <div class="bar"><span id="count"></span><span class="sp" style="flex:1"></span><button class="chip" id="impBtn" type="button" title="Ajouter une sortie depuis votre propre trace GPX">+ Importer GPX</button><button class="chip" id="allGpx" type="button" title="Exporter les traces de la liste">Exporter</button></div>
+  <div class="bar"><span id="count"></span><span class="sp" style="flex:1"></span><button class="chip" id="drawNew" type="button" title="Dessiner une trace sur la carte">+ Tracer</button><button class="chip" id="impBtn" type="button" title="Ajouter une sortie depuis votre propre trace GPX">+ GPX</button><button class="chip" id="allGpx" type="button" title="Exporter les traces de la liste">Exporter</button></div>
   <div class="list" id="list" role="list"></div>
   <section class="detail" id="detail" hidden aria-label="Fiche de la sortie"></section>
  </aside>
@@ -276,11 +304,29 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
    <button type="button" class="mbtn" id="fitAll" title="Vue d'ensemble" aria-label="Vue d'ensemble">
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
    </button>
+   <button type="button" class="mbtn" id="drawBtn" aria-pressed="false" title="Tracer une trace" aria-label="Tracer une trace">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5 10 13l4 2 3.5-8.5"/></svg>
+   </button>
   </div>
   <button type="button" class="gpsbtn" id="gpsBtn" data-s="off" aria-pressed="false" title="Ma position (GPS)" aria-label="Ma position (GPS)" hidden>
    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
   </button>
   <div class="gpsinfo" id="gpsInfo" role="status" aria-live="polite" hidden></div>
+  <div class="drawbar" id="drawBar" role="region" aria-label="Tracé d'une trace" hidden>
+   <p class="dhint" id="drawHint"></p>
+   <div class="dstats" id="drawStats" aria-live="polite"></div>
+   <svg id="drawProf" viewBox="0 0 300 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+   <div class="dbtns">
+    <button type="button" id="drUndo" title="Annuler (Ctrl+Z)" aria-label="Annuler"><span aria-hidden="true">↶</span><span class="t"> Annuler</span></button>
+    <button type="button" id="drDel" title="Supprimer le point sélectionné (Suppr)" aria-label="Supprimer le point sélectionné"><span aria-hidden="true">⊖</span><span class="t"> Point</span></button>
+    <button type="button" id="drRev" title="Inverser le sens de la trace" aria-label="Inverser le sens"><span aria-hidden="true">⇄</span><span class="t"> Inverser</span></button>
+    <button type="button" id="drGps" hidden title="Ajouter ma position GPS" aria-label="Ajouter ma position GPS"><span aria-hidden="true">◎</span><span class="t"> Ma position</span></button>
+    <button type="button" id="drClear" title="Effacer toute la trace" aria-label="Effacer toute la trace"><span aria-hidden="true">⌫</span><span class="t"> Effacer</span></button>
+    <span class="sp"></span>
+    <button type="button" id="drQuit" title="Quitter le tracé" aria-label="Quitter le tracé"><span aria-hidden="true" class="i">✕</span><span class="t">Quitter</span></button>
+    <button type="button" class="pri" id="drSave">Enregistrer</button>
+   </div>
+  </div>
   <div class="legend" id="legend">
    <div><span class="sw" style="background:#ffd640"></span>30–35°</div>
    <div><span class="sw" style="background:#ff8c28"></span>35–40°</div>
@@ -296,8 +342,8 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
 </div>
 <div class="toast" id="toast" hidden role="status"></div>
 <dialog id="imp"><form class="in form" id="impForm" method="dialog">
- <h2>Importer une trace GPX</h2>
- <p class="note" style="margin:0">La trace reste sur cet appareil. Le dénivelé vient des altitudes du fichier ; la pente du terrain le long de la trace est lue sur la carte des pentes (hors ligne, résolution ≈ 10–20 m). Le point le plus haut sépare montée et descente.</p>
+ <h2 id="impTitle">Importer une trace GPX</h2>
+ <p class="note" style="margin:0" id="impIntro">La trace reste sur cet appareil. Le dénivelé vient des altitudes du fichier ; la pente du terrain le long de la trace est lue sur la carte des pentes (hors ligne, résolution ≈ 10–20 m). Le point le plus haut sépare montée et descente.</p>
  <label class="drop" id="impDrop">Choisir un fichier .gpx (ou le déposer ici)<input type="file" id="impFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="margin-top:8px"></label>
  <div id="impSum" class="uacbox" hidden></div>
  <label>Nom de la sortie<input id="impName" required maxlength="80"></label>
@@ -336,6 +382,8 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
  <p class="note">Les sentiers et pistes viennent de l'inventaire fédéral (USGS TNM) : incomplet, en particulier pour les sentiers non officiels. Les courbes sont calculées sur un modèle de terrain à ≈ 10 m : les petites barres rocheuses et les corniches n'y figurent pas.</p>
  <p><b>Montée et descente</b> : la montée (bleu) suit le relief en évitant les pentes raides ; la descente (couleurs) suit la ligne de plus grande pente dans l'orientation annoncée, puis rejoint le départ. Couleur = pente du terrain sous la trace : <span class="dleg"><span><i style="background:#2e9e5b"></i>&lt; 25°</span><span><i style="background:#9bc53d"></i>25–30°</span><span><i style="background:#ffd640"></i>30–35°</span><span><i style="background:#ff8c28"></i>35–40°</span><span><i style="background:#e63228"></i>40–45°</span><span><i style="background:#a01e78"></i>≥ 45°</span></span></p>
  <p><b>Planificateur</b> : durée selon la méthode Munter (montée ≈ 4 unités/h, descente ≈ 10 unités/h ; 1 unité = 1 km ou 100 m de dénivelé), lever et coucher du soleil calculés au départ. Les conseils horaires de printemps (neige transformée) dépendent de l'orientation et restent des repères.</p>
+ <p><b>Tracer une trace</b> : bouton crayon sur la carte ou « + Tracer » dans la liste. Touchez la carte pour poser les points ; glissez un point pour le déplacer ; touchez-le pour le sélectionner (le point suivant s'insère après lui, « Suppr. point » l'enlève) ; les petits ronds au milieu des segments ajoutent un point. Distance, dénivelé, pente et durée (Munter) se mettent à jour en direct, hors ligne (altitude ≈ 30 m). Le brouillon est gardé si vous quittez l'application. « Modifier la trace » ou « Créer une variante » dans une fiche reprend une trace existante.</p>
+ <p><b>Coordonnées</b> : appui long (ou clic droit) sur la carte pour les coordonnées d'un point (décimales, degrés-minutes-secondes, UTM), son altitude et sa pente ; elles figurent aussi dans chaque fiche et dans l'encart GPS. Système WGS84.</p>
  <p><b>Ma position (GPS)</b> : le bouton cible sous le zoom affiche votre position, l'altitude GPS, la pente du terrain sous vos pieds et l'écart à la trace de la sortie ouverte (ou la trace la plus proche). Le GPS du téléphone fonctionne sans réseau ; la carte des pentes et les traces sont en cache. Toucher une fois : suivi ; déplacer la carte suspend le suivi ; toucher à nouveau : recentrer, puis arrêter. Le bouton n'apparaît que si le navigateur autorise la localisation pour cette page (le lecteur d'artefacts de claude.ai la bloque : ouvrez une copie hébergée de l'application). Position indicative : ne remplace ni une carte, ni une boussole, ni un GPS dédié.</p>
  <p><b>Sources</b> : chaque fiche liste les topos consultés pour recouper dénivelé, orientation et ligne. « Non recoupé » signale une sortie sans source trouvée en ligne.</p>
  <p><b>Cotation</b> : échelle de ski Toponeige (1.1 facile → 5.x extrême) appliquée à la descente principale. <b>Intérêt esthétique</b> : cadre, beauté de la ligne et vue, de 1 à 5 ★ — appréciation subjective.</p>
@@ -564,8 +612,8 @@ function pinIcon(t, sel, dim) {
   return L.divIcon({className: 'pin' + (sel ? ' sel' : '') + (dim && !sel ? ' dim' : ''), html: sym(t.ates), iconSize: sel ? [26, 26] : [20, 20]});
 }
 function addToMap(t) {
-  lines[t.id] = L.polyline(t.line.map(p => [p[0], p[1]]), {color: t.custom ? '#7a3fd1' : '#1f5bd6', weight: 2.5, opacity: 0.55}).on('click', () => openTour(t.id));
-  markers[t.id] = L.marker([t.topLat, t.topLon], {icon: pinIcon(t), title: t.name, riseOnHover: true}).on('click', () => openTour(t.id)).addTo(map);
+  lines[t.id] = L.polyline(t.line.map(p => [p[0], p[1]]), {color: t.custom ? '#7a3fd1' : '#1f5bd6', weight: 2.5, opacity: 0.55}).on('click', () => { if (!dr.on) openTour(t.id); });
+  markers[t.id] = L.marker([t.topLat, t.topLon], {icon: pinIcon(t), title: t.name, riseOnHover: true}).on('click', () => { if (!dr.on) openTour(t.id); }).addTo(map);
 }
 function removeFromMap(id) { if (!map) return; [markers, lines].forEach(o => { if (o[id]) { o[id].remove(); delete o[id]; } }); }
 function initMap() {
@@ -882,10 +930,14 @@ function openTour(id, fromHash) {
      ${busNear(t).length ? `<p>Bus : ${busNear(t).map(o => `${esc(o.s[0])} à ${o.d < 1 ? Math.round(o.d * 100) * 10 + ' m' : o.d.toFixed(1) + ' km'} ${o.s[3].map(rtBadge).join('')}`).join(' · ')}</p>` : ''}
      ${t.thNote ? `<p class="note">${esc(t.thNote)}${t.thSrc ? ` <a href="${esc(t.thSrc)}" target="_blank" rel="noopener">Source ↗</a>` : ''}</p>` : ''}
      ${['Little Cottonwood', 'Big Cottonwood', 'Brighton'].includes(t.reg) ? `<p class="tip">Cottonwoods en hiver : réservations de parking le week-end et les jours fériés (stations, Grizzly Gulch, bords de route au-dessus de Willow Heights), vignette Forest Service aux parkings de Mill D et des Spruces. Arrivez tôt ou prenez le bus UTA. <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noopener">UDOT Cottonwood Canyons ↗</a></p>` : ''}</div>`}
+    <div><h3>Coordonnées GPS</h3><div class="crdlist">
+      <div><small>${t.custom ? 'Début de la trace' : 'Départ – ' + esc(t.thName)} · ${t.thElev} m</small>${coordHTML(t.thLat, t.thLon)}</div>
+      <div><small>${esc(t.top)} · ${t.topElev} m</small>${coordHTML(t.topLat, t.topLon)}</div></div>
+      <p class="note">WGS84 (comme les GPS et les téléphones). UTM : zone 12, hémisphère nord. Appui long (ou clic droit) sur la carte : coordonnées de n'importe quel point.</p></div>
     <div><h3>Planifier la sortie</h3><div class="plan" id="plan"></div></div>
     <div><h3>Plans B moins exposés</h3>${plansB(t)}</div>
     <div><h3>Trace GPS</h3><p class="note">${t.custom ? 'Votre trace importée.' : 'Montée et descente indicatives, générées depuis le relief. À vérifier sur une carte avant usage.'}</p>
-     <div class="btns"><button class="btn pri" type="button" id="gpxDl">Télécharger GPX</button><button class="btn" type="button" id="gpxCp">Copier le GPX</button></div></div>
+     <div class="btns"><button class="btn pri" type="button" id="gpxDl">Télécharger GPX</button><button class="btn" type="button" id="gpxCp">Copier le GPX</button><button class="btn" type="button" id="editTrk">${t.custom ? 'Modifier la trace' : 'Créer une variante'}</button></div></div>
     ${t.src && t.src.length ? `<div><h3>Sources consultées</h3><ul class="src">${t.src.map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join('')}</ul>
       <p class="note">Dénivelé, orientations, ligne et cote UAC recoupés avec ces topos.</p></div>` : ''}
     <div><h3>Liens</h3><div class="links">
@@ -907,11 +959,12 @@ function openTour(id, fromHash) {
   $('#toMap').onclick = () => { setView('map'); showRoute(t, true); };
   $('#dfav').onclick = e => { favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favs', [...favs]); e.currentTarget.setAttribute('aria-pressed', favs.has(id)); update(); };
   $('#gpxDl').onclick = () => dlGpx([t], slug(t.name));
+  $('#editTrk').onclick = () => drawFromTour(t);
   $('#gpxCp').onclick = () => navigator.clipboard.writeText(gpx([t])).then(() => toast('GPX copié'), () => toast('Copie refusée par le navigateur'));
   $('#doneBtn').onclick = () => { if (done[id]) delete done[id]; else { const n = new Date(); done[id] = n.toLocaleDateString('fr-FR'); } store.set('done', done); openTour(id, true); update(); };
   $('#noteTx').oninput = e => { notes[id] = e.target.value; store.set('notes', notes); };
   d.querySelectorAll('[data-go]').forEach(b => b.onclick = () => openTour(b.dataset.go));
-  const del = $('#delBtn'); if (del) del.onclick = () => { if (!confirm('Supprimer « ' + t.name + ' » de cet appareil ?')) return;
+  const del = $('#delBtn'); if (del) del.onclick = () => { if (!del.dataset.arm) { del.dataset.arm = 1; del.textContent = 'Confirmer la suppression'; del.classList.add('warnb'); setTimeout(() => { if (del.isConnected) { delete del.dataset.arm; del.textContent = 'Supprimer cette trace'; del.classList.remove('warnb'); } }, 4000); return; }
     custom = custom.filter(c => c.id !== id); store.set('custom', custom); removeFromMap(id); setData(); renderRegChips(); closeTour(); toast('Trace supprimée'); };
   ros.forEach(r => r.disconnect()); ros = [];
   drawProfile($('#prof'), t.profile, false);
@@ -980,9 +1033,16 @@ async function analyse(file) {
   for (const p of raw.slice(1)) { const q = pts[pts.length - 1]; if (hav(q[0], q[1], p[0], p[1]) >= 0.012) pts.push(p); }
   if (pts.length > 1500) { const k = Math.ceil(pts.length / 1500); pts = pts.filter((_, i) => i % k === 0 || i === pts.length - 1); }
   if (pts.some(p => !isFinite(p[2]))) {
-    if (window.claude || !navigator.onLine) throw new Error('Cette trace n\'a pas d\'altitudes : importez-la depuis la version hébergée, en ligne, pour les lire sur le relief');
-    await demElev(pts);
+    const ef = await elevSampler().catch(() => null);
+    if (ef) for (const p of pts) { const e = await ef(p[0], p[1]); if (e != null) p[2] = e; }
+    if (pts.some(p => !isFinite(p[2]))) {
+      if (window.claude || !navigator.onLine) throw new Error('Cette trace n\'a pas d\'altitudes et sort de la zone où le relief est disponible hors ligne : importez-la depuis la version hébergée, en ligne');
+      await demElev(pts);
+    }
   }
+  return buildTrack(pts, name);
+}
+async function buildTrack(pts, name) {
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
   const sm = pts.map((p, i) => { let a = 0, n = 0; for (let j = i; j >= 0 && cum[i] - cum[j] <= 0.04; j--) { a += pts[j][2]; n++; }
     for (let j = i + 1; j < pts.length && cum[j] - cum[i] <= 0.04; j++) { a += pts[j][2]; n++; } return a / n; });
@@ -1013,10 +1073,27 @@ async function analyse(file) {
     dDemMax: known.length ? Math.max(...known) : 0, lines: [], src: [], season: '', tips: '', grade: '', drive: 0
   }, known: known.length, total: dpts.length};
 }
-function openImport() {
+function openImport(o) {
   imported = null; $('#impForm').reset(); $('#impSum').hidden = true; $('#impSave').disabled = true;
   $('#impAsp').innerHTML = ASP.map(a => `<option value="${a}">${ASPFR[a]}</option>`).join('');
+  const fromDraw = !!(o && o.t), f = $('#impForm');
+  f.dataset.edit = fromDraw && o.base ? o.base.id : ''; impVx = fromDraw ? o.vx : null;
+  $('#impDrop').hidden = fromDraw; $('#impIntro').hidden = fromDraw;
+  $('#impTitle').textContent = fromDraw ? (o.base ? 'Enregistrer les modifications' : 'Enregistrer la trace') : 'Importer une trace GPX';
+  $('#impSave').textContent = fromDraw && o.base ? 'Enregistrer' : 'Ajouter la sortie';
+  if (fromDraw) {
+    imported = o.t; $('#impAsp').value = o.asp;
+    if (o.base) { $('#impName').value = o.base.name; $('#impAtes').value = o.base.ates; $('#impAes').value = o.base.aes; $('#impGrade').value = o.base.grade || ''; $('#impTopo').value = o.base.topo || ''; }
+    impSummary(o.asp, o.known); $('#impSave').disabled = false;
+  }
   const d = $('#imp'); d.showModal ? d.showModal() : d.setAttribute('open', '');
+  if (fromDraw && !o.base) setTimeout(() => $('#impName').focus(), 50);
+}
+let impVx = null;
+function impSummary(asp, known) {
+  const sum = $('#impSum'); sum.hidden = false;
+  const sTxt = known ? `pente max ≥ ${imported.slope || '< 30'}°` : 'pente non disponible (hors de la zone cartographiée)';
+  sum.innerHTML = `<b>${imported.gain} m D+</b><span>montée ${imported.dist} km</span><span>${imported.dSame ? 'descente par la montée' : 'descente ' + imported.dDist + ' km'}</span><span>${imported.topElev} m au point haut</span><span>${sTxt}</span><span>orientation ${ASPFR[asp]}</span>`;
 }
 async function onFile(f) {
   if (!f) return;
@@ -1024,13 +1101,11 @@ async function onFile(f) {
   try {
     const r = await analyse(f); imported = r.t;
     if (!$('#impName').value) $('#impName').value = r.name || f.name.replace(/\.gpx$/i, '');
-    $('#impAsp').value = r.asp;
-    const sTxt = r.known ? `pente max ≥ ${imported.slope || '< 30'}${imported.slope ? '°' : '°'}` : 'pente non disponible (hors de la zone cartographiée)';
-    sum.innerHTML = `<b>${imported.gain} m D+</b><span>montée ${imported.dist} km</span><span>${imported.dSame ? 'descente par la montée' : 'descente ' + imported.dDist + ' km'}</span><span>${imported.topElev} m au point haut</span><span>${sTxt}</span><span>orientation ${ASPFR[r.asp]}</span>`;
+    $('#impAsp').value = r.asp; impSummary(r.asp, r.known);
     $('#impSave').disabled = false;
   } catch (e) { imported = null; sum.textContent = (e && e.message) || 'Lecture impossible'; }
 }
-$('#impBtn').onclick = openImport;
+$('#impBtn').onclick = () => openImport();
 $('#impFile').onchange = e => onFile(e.target.files[0]);
 const drop = $('#impDrop');
 drop.addEventListener('dragover', e => { e.preventDefault(); drop.style.borderColor = 'var(--acc)'; });
@@ -1039,14 +1114,19 @@ drop.addEventListener('drop', e => { e.preventDefault(); drop.style.borderColor 
 $('#impCancel').onclick = () => { const d = $('#imp'); d.close ? d.close() : d.removeAttribute('open'); };
 $('#impForm').onsubmit = e => {
   e.preventDefault(); if (!imported) return;
-  const t = Object.assign({}, imported, {id: 'c-' + Date.now().toString(36), name: $('#impName').value.trim() || 'Ma sortie',
+  const eid = $('#impForm').dataset.edit || '';
+  const t = Object.assign({}, imported, {id: eid || 'c-' + Date.now().toString(36), name: $('#impName').value.trim() || 'Ma sortie',
     ates: +$('#impAtes').value, aes: +$('#impAes').value, grade: $('#impGrade').value.trim(), aspects: [$('#impAsp').value], topo: $('#impTopo').value.trim()});
   const near = BASE.map(o => [o, hav(o.thLat, o.thLon, t.thLat, t.thLon)]).sort((a, b) => a[1] - b[1])[0];
   if (near) { t.uacReg = regionOf(near[0]); t.drive = Math.round(near[0].drive + near[1] * 1.6); }
-  custom.push(t);
-  if (!store.set('custom', custom)) { custom.pop(); toast('Stockage plein : trace non enregistrée'); return; }
+  if (impVx) t.vx = impVx;
+  const prev = custom;
+  custom = eid ? custom.map(c => c.id === eid ? t : c) : custom.concat([t]);
+  if (!store.set('custom', custom)) { custom = prev; toast('Stockage plein : trace non enregistrée'); return; }
+  if (eid) removeFromMap(eid);
   setData(); renderRegChips(); if (map) addToMap(t);
-  $('#impCancel').click(); toast('Sortie ajoutée'); openTour(t.id);
+  const fromDraw = impVx !== null; impVx = null;
+  $('#impCancel').click(); if (fromDraw) drawStop(); toast(eid ? 'Trace modifiée' : 'Sortie ajoutée'); update(); openTour(t.id);
 };
 
 /* ---------- GPX ---------- */
@@ -1109,13 +1189,14 @@ async function gpsRender() {
   const t = selId && byId[selId];
   if (t) {
     const du = distLine(la, lo, t.line), dd = t.dline && t.dline.length > 1 && !t.dSame ? distLine(la, lo, t.dline) : Infinity, d = Math.min(du, dd);
-    parts.push(`${d > 150 ? '<span class="w">' : ''}À ${fmtD(d)} de la trace de ${d === du ? 'montée' : 'descente'}${d > 150 ? '</span>' : ''} · ${esc(t.name)}`);
+    parts.push(`<span class="near">${d > 150 ? '<span class="w">' : ''}À ${fmtD(d)} de la trace de ${d === du ? 'montée' : 'descente'}${d > 150 ? '</span>' : ''} · ${esc(t.name)}</span>`);
   } else {
     let best = null; for (const u of T) { const d = Math.min(distLine(la, lo, u.line), u.dline && u.dline.length > 1 ? distLine(la, lo, u.dline) : Infinity); if (!best || d < best[0]) best = [d, u]; }
-    if (best && best[0] < 5000) parts.push(`Trace la plus proche : ${esc(best[1].name)} à ${fmtD(best[0])}`);
+    if (best && best[0] < 5000) parts.push(`<span class="near">Trace la plus proche : ${esc(best[1].name)} à ${fmtD(best[0])}</span>`);
   }
+  parts.push(`<span class="gcrd">${decTxt(la, lo)} · UTM ${esc(utmTxt(la, lo))} <button type="button" class="cpy" data-copy="${esc(decTxt(la, lo) + ' (UTM ' + utmTxt(la, lo) + ')')}">Copier</button></span>`);
   if (age > 60) parts.push(`<span class="w">Dernier point il y a ${Math.round(age / 60)} min${gps.err ? ' : ' + esc(gps.err) : ''}</span>`);
-  box.innerHTML = parts.join('<br>');
+  box.innerHTML = parts.map(x => `<div>${x}</div>`).join('');
   if (gps.mk) gps.mk.getElement()?.classList.toggle('old', age > 60);
 }
 function gpsFix(p) {
@@ -1155,6 +1236,243 @@ function gpsInit() {
   };
   map.on('dragstart', () => { if (gps.id !== null && gps.follow) { gps.follow = false; gpsSet(gps.fix ? 'on' : 'wait'); } });
 }
+/* ---------- altitude hors ligne (tuiles 'e', ≈ 30 m ; 0,5 m par unité) ---------- */
+const epix = {};
+let elevFn = null;
+async function elevSampler() {
+  if (elevFn) return elevFn;
+  const idx = (await getIndex()).e || {};
+  const load = async name => { if (!epix[name]) { const im = await atlas(name), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); epix[name] = {w: im.width, d: x.getImageData(0, 0, im.width, im.height).data}; } return epix[name]; };
+  elevFn = async (la, lo) => {
+    for (const z of [12, 10]) {
+      const n = 2 ** z, fx = (lo + 180) / 360 * n, s = Math.sin(la * Math.PI / 180), fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+      const tx = Math.floor(fx), ty = Math.floor(fy), e = idx[`${z}/${tx}/${ty}`]; if (!e) continue;
+      const A = await load(e[0]);
+      const px = (fx - tx) * 256 - 0.5, py = (fy - ty) * 256 - 0.5, cl = v => Math.max(0, Math.min(255, v));
+      const x0 = cl(Math.floor(px)), y0 = cl(Math.floor(py)), x1 = cl(x0 + 1), y1 = cl(y0 + 1), ax = Math.max(0, Math.min(1, px - x0)), ay = Math.max(0, Math.min(1, py - y0));
+      const v = (x, y) => { const o = ((e[2] * 256 + y) * A.w + e[1] * 256 + x) * 4; return (A.d[o] * 256 + A.d[o + 1]) / 2; };
+      return v(x0, y0) * (1 - ax) * (1 - ay) + v(x1, y0) * ax * (1 - ay) + v(x0, y1) * (1 - ax) * ay + v(x1, y1) * ax * ay;
+    }
+    return null;
+  };
+  return elevFn;
+}
+
+/* ---------- coordonnées : décimales, degrés-minutes-secondes, UTM (WGS84) ---------- */
+function utm(la, lo) {
+  const a = 6378137, f = 1 / 298.257223563, k0 = 0.9996, e2 = f * (2 - f), ep = e2 / (1 - e2), r = Math.PI / 180;
+  const zone = Math.floor((lo + 180) / 6) + 1, l0 = ((zone - 1) * 6 - 177) * r, p = la * r;
+  const sn = Math.sin(p), cs = Math.cos(p), N = a / Math.sqrt(1 - e2 * sn * sn), T = Math.tan(p) ** 2, C = ep * cs * cs, A = cs * (lo * r - l0);
+  const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p)
+    + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - (35 * e2 ** 3 / 3072) * Math.sin(6 * p));
+  const E = k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep) * A ** 5 / 120) + 500000;
+  let No = k0 * (M + N * Math.tan(p) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep) * A ** 6 / 720));
+  if (la < 0) No += 1e7;
+  return {zone, band: 'CDEFGHJKLMNPQRSTUVWXX'[Math.max(0, Math.min(20, Math.floor((la + 80) / 8)))], E: Math.round(E), N: Math.round(No)};
+}
+const grp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function dms(v, pos, neg) {
+  const h = v >= 0 ? pos : neg; v = Math.abs(v);
+  let d = Math.floor(v), m = Math.floor((v - d) * 60), s = Math.round(((v - d) * 60 - m) * 600) / 10;
+  if (s >= 60) { s = 0; m++; } if (m >= 60) { m = 0; d++; }
+  return `${d}°${String(m).padStart(2, '0')}′${s.toFixed(1).padStart(4, '0').replace('.', ',')}″ ${h}`;
+}
+const decTxt = (la, lo) => `${la.toFixed(5)}, ${lo.toFixed(5)}`;
+const utmTxt = (la, lo) => { const u = utm(la, lo); return `${u.zone}${u.band} ${u.E} E ${u.N} N`; };
+function coordHTML(la, lo, compact) {
+  const u = utm(la, lo), cp = `${decTxt(la, lo)} (UTM ${utmTxt(la, lo)})`;
+  return `<span class="crd"><b>${decTxt(la, lo)}</b>${compact ? ' · ' : '<br>'}${dms(la, 'N', 'S')} ${dms(lo, 'E', 'O')}${compact ? ' · ' : '<br>'}UTM ${u.zone}${u.band} ${grp(u.E)} E · ${grp(u.N)} N
+    <button type="button" class="cpy" data-copy="${esc(cp)}" title="Copier les coordonnées" aria-label="Copier les coordonnées">Copier</button></span>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  navigator.clipboard.writeText(b.dataset.copy).then(() => toast('Coordonnées copiées'), () => toast(b.dataset.copy));
+});
+function ptHTML(la, lo, el, sl) {
+  return `<div class="ptinfo"><div class="pth">${el === undefined ? 'Altitude…' : el === null ? 'Altitude hors zone' : Math.round(el) + ' m'}${sl != null ? ' · pente ' + SLTXT[sl] : ''}</div>${coordHTML(la, lo)}
+    <div class="btns"><button type="button" class="btn sm" data-draw-here="${la},${lo}">Commencer une trace ici</button>
+    <a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Google Maps ↗</a></div></div>`;
+}
+async function pointInfo(ll) {
+  const pop = L.popup({maxWidth: 300, className: 'ptpop', autoPanPadding: [20, 60]}).setLatLng(ll).setContent(ptHTML(ll.lat, ll.lng, undefined, null));
+  pop._wrKeep = true; pop.openOn(map);
+  const [el, sl] = await Promise.all([elevSampler().then(f => f(ll.lat, ll.lng)).catch(() => null), slopeSampler().then(f => f(ll.lat, ll.lng)).catch(() => null)]);
+  if (map.hasLayer(pop)) pop.setContent(ptHTML(ll.lat, ll.lng, el == null ? null : el, sl));
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-draw-here]'); if (!b) return;
+  const [la, lo] = b.dataset.drawHere.split(',').map(Number); map.closePopup(); drawStart({pts: [[la, lo]], fresh: true});
+});
+
+/* ---------- mode tracé ---------- */
+const dr = {on: false, pts: [], hist: [], sel: -1, layer: null, editId: null, seq: 0, base: null, quitArm: 0};
+const llOf = p => L.latLng(p[0], p[1]);
+function densify(pts, km) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (i) { const a = pts[i - 1], b = pts[i], d = hav(a[0], a[1], b[0], b[1]), n = Math.max(1, Math.ceil(d / km));
+      for (let k = 1; k < n; k++) out.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
+    out.push([pts[i][0], pts[i][1]]);
+  }
+  return out;
+}
+function simplify(pts, tolKm) {
+  if (pts.length < 3) return pts.slice();
+  const k = Math.cos(pts[0][0] * Math.PI / 180), P = pts.map(p => [p[1] * 111.32 * k, p[0] * 110.95]);
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st_ = [[0, pts.length - 1]];
+  while (st_.length) {
+    const [i0, i1] = st_.pop(), [ax, ay] = P[i0], [bx, by] = P[i1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    let best = -1, bd = 0;
+    for (let i = i0 + 1; i < i1; i++) { const u = L2 ? Math.max(0, Math.min(1, ((P[i][0] - ax) * dx + (P[i][1] - ay) * dy) / L2)) : 0;
+      const d = Math.hypot(P[i][0] - ax - u * dx, P[i][1] - ay - u * dy); if (d > bd) { bd = d; best = i; } }
+    if (bd > tolKm) { keep[best] = 1; st_.push([i0, best], [best, i1]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+const saveDraft = () => store.set('draft', dr.pts.length ? {pts: dr.pts, editId: dr.editId} : null);
+function snap() { dr.hist.push(JSON.stringify(dr.pts)); if (dr.hist.length > 200) dr.hist.shift(); }
+function drawStart(o = {}) {
+  if (!map) return;
+  if (dr.on) { if (o.pts) { snap(); dr.pts = o.pts.map(p => [p[0], p[1]]); dr.sel = dr.pts.length - 1; drawRender(); } return; }
+  const draft = store.get('draft', null);
+  dr.on = true; dr.hist = []; dr.editId = o.editId || null;
+  dr.pts = o.pts ? o.pts.map(p => [p[0], p[1]]) : draft && draft.pts ? draft.pts : [];
+  if (!o.pts && draft) dr.editId = draft.editId || null;
+  dr.sel = dr.pts.length - 1;
+  setView('map'); map.closePopup(); map.doubleClickZoom.disable();
+  $('.mapwrap').classList.add('drawing'); $('#drawBar').hidden = false; $('#drawBtn').setAttribute('aria-pressed', 'true');
+  dr.layer = L.layerGroup().addTo(map);
+  map.on('click', drawClick);
+  if (dr.pts.length > 1) map.fitBounds(L.latLngBounds(dr.pts.map(llOf)).pad(0.25), {maxZoom: 15});
+  else if (dr.pts.length === 1) map.setView(llOf(dr.pts[0]), Math.max(map.getZoom(), 14));
+  drawRender();
+}
+function drawStop(keepDraft) {
+  if (!dr.on) return;
+  dr.on = false; map.off('click', drawClick); map.doubleClickZoom.enable();
+  dr.layer.remove(); dr.layer = null;
+  $('.mapwrap').classList.remove('drawing'); $('#drawBar').hidden = true; $('#drawBtn').setAttribute('aria-pressed', 'false');
+  if (!keepDraft) store.set('draft', null);
+}
+function drawClick(e) {
+  snap();
+  const i = dr.sel >= 0 && dr.sel < dr.pts.length ? dr.sel + 1 : dr.pts.length;
+  dr.pts.splice(i, 0, [e.latlng.lat, e.latlng.lng]); dr.sel = i; drawRender();
+}
+const vIcon = (cls) => L.divIcon({className: 'vx ' + cls, iconSize: [30, 30]});
+function drawRender() {
+  if (!dr.layer) return;
+  dr.layer.clearLayers();
+  const ll = dr.pts.map(llOf);
+  const casing = L.polyline(ll, {color: '#fff', weight: 8, opacity: 0.9, interactive: false}).addTo(dr.layer);
+  const line = L.polyline(ll, {color: '#7a3fd1', weight: 4, interactive: false}).addTo(dr.layer);
+  const z = map.getZoom();
+  dr.pts.forEach((p, i) => {
+    if (i && z >= 12) {
+      const a = map.latLngToContainerPoint(ll[i - 1]), b = map.latLngToContainerPoint(ll[i]);
+      if (a.distanceTo(b) > 46) {
+        const mid = L.latLng((p[0] + dr.pts[i - 1][0]) / 2, (p[1] + dr.pts[i - 1][1]) / 2);
+        const m = L.marker(mid, {icon: vIcon('mid'), draggable: true, keyboard: false, title: 'Ajouter un point ici', zIndexOffset: -100}).addTo(dr.layer);
+        let ins = false;
+        const insert = () => { if (ins) return; ins = true; snap(); dr.pts.splice(i, 0, [mid.lat, mid.lng]); dr.sel = i; };
+        m.on('dragstart', insert);
+        m.on('drag', ev => { const q = ev.target.getLatLng(); dr.pts[i] = [q.lat, q.lng]; const l2 = dr.pts.map(llOf); line.setLatLngs(l2); casing.setLatLngs(l2); });
+        m.on('dragend', () => drawRender());
+        m.on('click', () => { insert(); drawRender(); });
+      }
+    }
+    const cls = (i === 0 ? 'first' : i === dr.pts.length - 1 ? 'last' : '') + (i === dr.sel ? ' sel' : '');
+    const mk = L.marker(ll[i], {icon: vIcon(cls), draggable: true, keyboard: false, title: `Point ${i + 1}`, zIndexOffset: i === dr.sel ? 1000 : 0}).addTo(dr.layer);
+    mk.on('dragstart', () => { snap(); dr.sel = i; });
+    mk.on('drag', ev => { const q = ev.target.getLatLng(); dr.pts[i] = [q.lat, q.lng]; const l2 = dr.pts.map(llOf); line.setLatLngs(l2); casing.setLatLngs(l2); });
+    mk.on('dragend', () => drawRender());
+    mk.on('click', () => { dr.sel = dr.sel === i ? -1 : i; drawRender(); });
+  });
+  $('#drDel').disabled = !(dr.sel >= 0 && dr.sel < dr.pts.length);
+  $('#drUndo').disabled = !dr.hist.length;
+  $('#drRev').disabled = dr.pts.length < 2; $('#drClear').disabled = !dr.pts.length;
+  $('#drSave').disabled = dr.pts.length < 2;
+  $('#drGps').hidden = !(gps.fix && gps.id !== null);
+  $('#drawHint').hidden = dr.pts.length >= 2;
+  $('#drawHint').textContent = dr.pts.length ? 'Touchez la carte pour poser le point suivant.' : 'Touchez la carte pour poser le premier point (appui long : coordonnées d\'un point).';
+  saveDraft(); drawStats();
+}
+async function trackOf(pts) {
+  const P = densify(pts, 0.025), ef = await elevSampler(), sf = await slopeSampler().catch(() => null);
+  const pe = [];
+  for (const p of P) { const e = await ef(p[0], p[1]); pe.push([p[0], p[1], e]); }
+  const sl = [];
+  if (sf) for (const p of P) sl.push(await sf(p[0], p[1]));
+  return {pe, sl};
+}
+async function drawStats() {
+  const my = ++dr.seq, box = $('#drawStats'), prof = $('#drawProf');
+  if (dr.pts.length < 2) { box.innerHTML = dr.pts.length ? '1 point' : ''; prof.innerHTML = ''; prof.style.display = 'none'; return; }
+  const {pe, sl} = await trackOf(dr.pts);
+  if (my !== dr.seq) return;
+  const known = pe.every(p => p[2] != null);
+  let d = 0, gain = 0, loss = 0, uu = 0, ud = 0; const cum = [0];
+  for (let i = 1; i < pe.length; i++) { const s = hav(pe[i - 1][0], pe[i - 1][1], pe[i][0], pe[i][1]); d += s; cum.push(d);
+    if (known) { const dz = pe[i][2] - pe[i - 1][2]; if (dz > 0) { gain += dz; uu += s + dz / 100; } else { loss -= dz; ud += s - dz / 100; } } else uu += s; }
+  const el = known ? pe.map(p => p[2]) : [];
+  const smax = sl.filter(v => v != null).reduce((m, v) => Math.max(m, v), -1);
+  const h = uu / 4 + ud / 10, hh = Math.floor(h), mm = Math.round((h - hh) * 60 / 5) * 5;
+  box.innerHTML = `<span><b>${d < 10 ? d.toFixed(2).replace('.', ',') : d.toFixed(1).replace('.', ',')} km</b></span>`
+    + (known ? `<span>↗ <b>${Math.round(gain / 10) * 10} m</b></span><span>↘ <b>${Math.round(loss / 10) * 10} m</b></span><span>${Math.round(Math.min(...el))}–${Math.round(Math.max(...el))} m</span>` : '<span>altitude hors zone</span>')
+    + (smax >= 0 ? `<span>pente ${SLTXT[smax]}</span>` : '') + `<span>≈ ${hh} h ${String(mm % 60).padStart(2, '0')}</span><span>${dr.pts.length} points</span>`;
+  if (known) {
+    const lo = Math.min(...el), hi = Math.max(...el), span = Math.max(50, hi - lo), X = i => cum[i] / d * 300, Y = e => 46 - (e - lo) / span * 42;
+    const pl = pe.map((p, i) => `${X(i).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
+    const cols = {0: '#7a3fd1', 30: '#e8b400', 35: '#ff8c28', 40: '#e63228', 45: '#a01e78', 50: '#461e5a'};
+    let segs = '';
+    for (let i = 1; i < pe.length; i++) { const c = cols[sl[i] || 0] || '#7a3fd1'; segs += `<line x1="${X(i - 1).toFixed(1)}" y1="${Y(pe[i - 1][2]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y(pe[i][2]).toFixed(1)}" stroke="${c}" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`; }
+    prof.innerHTML = `<polygon points="0,48 ${pl} 300,48" fill="#7a3fd122"/>${segs}`; prof.style.display = '';
+  } else { prof.innerHTML = ''; prof.style.display = 'none'; }
+}
+async function drawSave() {
+  if (dr.pts.length < 2) return;
+  const {pe} = await trackOf(dr.pts);
+  if (pe.some(p => p[2] == null)) { toast('Une partie de la trace sort de la zone où l\'altitude est disponible hors ligne'); return; }
+  const r = await buildTrack(pe, '');
+  const base = dr.editId ? custom.find(c => c.id === dr.editId) : null;
+  openImport({t: r.t, asp: r.asp, base, vx: dr.pts.map(p => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]), known: r.known});
+}
+function drawFromTour(t) {
+  const pts = t.vx || simplify(t.line.concat(t.dline && t.dline.length > 1 && !t.dSame ? t.dline.slice(1) : []).map(p => [p[0], p[1]]), 0.012);
+  if (dr.on) drawStop(true);
+  store.set('draft', null);
+  drawStart({pts, editId: t.custom ? t.id : null});
+  toast(t.custom ? 'Modifiez la trace puis enregistrez' : 'Variante : modifiez puis enregistrez dans vos traces');
+}
+function drawInit() {
+  window.wrDbg = {elevSampler, openTour, dr, get custom() { return custom; }};
+  $('#drawBtn').onclick = () => dr.on ? drawQuit() : drawStart();
+  $('#drawNew').onclick = () => drawStart();
+  $('#drUndo').onclick = () => { if (!dr.hist.length) return; dr.pts = JSON.parse(dr.hist.pop()); dr.sel = Math.min(dr.sel, dr.pts.length - 1); drawRender(); };
+  $('#drDel').onclick = () => { if (dr.sel < 0) return; snap(); dr.pts.splice(dr.sel, 1); dr.sel = Math.min(dr.sel, dr.pts.length - 1); drawRender(); };
+  $('#drRev').onclick = () => { snap(); dr.pts.reverse(); dr.sel = dr.pts.length - 1; drawRender(); };
+  $('#drClear').onclick = () => { if (!dr.pts.length) return; snap(); dr.pts = []; dr.sel = -1; drawRender(); toast('Trace effacée — « Annuler » pour la récupérer'); };
+  $('#drGps').onclick = () => { if (!gps.fix) return; snap(); const p = [gps.fix.coords.latitude, gps.fix.coords.longitude], i = dr.sel >= 0 ? dr.sel + 1 : dr.pts.length; dr.pts.splice(i, 0, p); dr.sel = i; drawRender(); };
+  $('#drSave').onclick = drawSave;
+  $('#drQuit').onclick = drawQuit;
+  map.on('zoomend', () => { if (dr.on) drawRender(); });
+  map.on('popupopen', e => { if (dr.on && !e.popup._wrKeep) map.closePopup(e.popup); });
+  map.on('contextmenu', e => { if (!dr.on) pointInfo(e.latlng); });
+  document.addEventListener('keydown', e => {
+    if (!dr.on || e.target.closest('input,textarea,select')) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $('#drUndo').click(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && dr.sel >= 0) { e.preventDefault(); $('#drDel').click(); }
+  });
+}
+const QUITL = '<span aria-hidden="true" class="i">✕</span><span class="t">Quitter</span>';
+function drawQuit() {
+  const b = $('#drQuit');
+  if (dr.pts.length >= 2 && Date.now() - dr.quitArm > 4000) { dr.quitArm = Date.now(); b.classList.add('warnq'); b.innerHTML = 'Abandonner ?'; setTimeout(() => { b.classList.remove('warnq'); b.innerHTML = QUITL; }, 4000); return; }
+  b.classList.remove('warnq'); b.innerHTML = QUITL; dr.quitArm = 0; drawStop();
+}
 /* ---------- views, dialog, offline ---------- */
 function setView(v) {
   $('#app').dataset.view = v;
@@ -1187,6 +1505,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#layPa
 document.addEventListener('pointerdown', e => { if (!$('#layPanel').hidden && !e.target.closest('.mapctl')) layOpen(false); });
 try { initMap(); } catch (e) { $('#map').innerHTML = '<p class="note" style="padding:20px">Carte indisponible.</p>'; }
 try { gpsInit(); } catch (e) {}
+try { if (map) drawInit(); } catch (e) { console.error(e); }
 update();
 const h0 = location.hash.slice(1); if (byId[h0]) openTour(h0, true);
 placeNames();
