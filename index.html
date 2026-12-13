@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wasatch Rando</title>
+<meta name="claude:search" content="Application de ski de randonnée listant des itinéraires accessibles depuis Salt Lake City (Wasatch, Millcreek, Lone Peak, Timpanogos, Ogden, Wellsvilles, Uintas). On trie et filtre par dénivelé, exposition avalanche (ATES, cote UAC), intérêt esthétique, orientation ; chaque fiche donne un topo recoupé avec ses sources, les profils de montée et de descente colorés par la pente, un planificateur d'horaire, des plans B moins exposés et la trace GPX. Carte avec les noms des sommets, cols et lacs. On peut importer ses propres traces GPX ; carte des pentes utilisable hors ligne.">
+<meta name="theme-color" content="#17212b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE: un outil de terrain sobre et précis, comme un topo-guide alpin.
+   IDEA: la fiche topo + la carte des pentes (CalTopo) réunies ; codes ATES en vert/bleu/noir comme les pistes.
+   PICTURE: la carte du relief ombré, avec l'ombrage des pentes ≥30°, occupe l'écran à côté de la liste.
+   COLOUR and TYPE: blanc neige, encre ardoise, un bleu de tracé ; Barlow Condensed (signalétique routière US) + Barlow.
+   LAYOUT: liste filtrable à gauche, carte à droite ; sous 900px, onglets Liste / Carte et fiche plein écran. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f8,#0f1519);--panel:light-dark(#ffffff,#172027);--ink:light-dark(#17212b,#e6ecf0);--mute:light-dark(#5b6b78,#97a8b5);
+ --line:light-dark(#dfe5ea,#2a3640);--soft:light-dark(#eef2f5,#1d2830);--acc:light-dark(#1f5bd6,#6c9bff);--accInk:#fff;
+ --a1:#1f9d55;--a2:#1f5bd6;--a3:light-dark(#111,#f2f2f2);--warn:#d6331f;--gold:#e0a100}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+a{color:var(--acc)}
+.app{display:grid;grid-template-columns:minmax(340px,430px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100dvh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:10px 16px;background:#17212b;color:#f4f6f8;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;line-height:1.05;font-weight:700;letter-spacing:.2px}
+header .sub{font-size:14px;color:#a9b8c4}
+header .sp{flex:1}
+.hbtn .sh{display:none}
+.hbtn{background:transparent;border:1px solid #3a4b59;color:#f4f6f8;border-radius:8px;min-height:40px;padding:6px 12px;font-size:15px}
+.hbtn:hover{background:#243240}
+.status{font-size:13px;color:#a9b8c4;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:#7c8a96}.dot.on{background:#33c46b}
+.side{position:relative;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.filters{padding:12px 14px 8px;border-bottom:1px solid var(--line);display:grid;gap:10px;flex:none;max-height:calc(100% - 150px);overflow:auto}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.search{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--bg);font-size:16px}
+select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:36px;padding:4px 12px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.lbl{font-size:13px;color:var(--mute);font-weight:600;width:100%;margin-bottom:-4px}
+.more{display:grid;gap:10px}
+.more[hidden]{display:none}
+.range{display:flex;align-items:center;gap:10px;font-size:14px}
+.range input{flex:1;accent-color:var(--acc)}
+.danger{display:flex;gap:4px}
+.danger button{flex:1;min-height:38px;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-size:13px;padding:2px}
+.danger button[aria-pressed=true]{color:#111;border-color:#111;font-weight:600}
+.danger [data-d="-1"][aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.d1{--c:#50b848}.d2{--c:#fff200}.d3{--c:#f7941e}.d4{--c:#ed1c24}.d5{--c:#231f20}
+.danger button[aria-pressed=true]{background:var(--c)}.danger .d4[aria-pressed=true],.danger .d5[aria-pressed=true]{color:#fff}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mute)}
+.bar b{color:var(--ink)}
+.iconbtn{min-width:44px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);display:inline-grid;place-items:center;font-size:18px}
+.list{overflow:auto;flex:1;padding:6px 8px 80px}
+.card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 10px;border-radius:12px;border:1px solid transparent;cursor:pointer;position:relative}
+.card:hover,.card.hl{background:var(--soft)}
+.card.sel{border-color:var(--acc);background:var(--soft)}
+.card.off{opacity:.45}
+.card h3{margin:0;font-size:21px;line-height:1.1;font-weight:600}
+.card .meta{font-size:13px;color:var(--mute)}
+.card .stats{grid-column:1/-1;display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:14px}
+.stat b{font-family:"Barlow Condensed",sans-serif;font-size:20px;font-weight:600}
+.stat span{color:var(--mute);font-size:12px;margin-left:2px}
+.star{border:0;background:none;font-size:22px;line-height:1;color:var(--mute);min-width:44px;min-height:44px;margin:-10px -6px 0 0}
+.star[aria-pressed=true]{color:var(--gold)}
+.ates{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;white-space:nowrap}
+.sym{width:14px;height:14px;display:inline-block;flex:none}
+.s1{background:var(--a1);border-radius:50%}.s2{background:var(--a2)}.s3{background:var(--a3);transform:rotate(45deg) scale(.82)}
+.aes{color:var(--gold);letter-spacing:1px;font-size:14px;white-space:nowrap}
+.aes i{color:var(--line);font-style:normal}
+.badge{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.badge.done{background:#1f9d55;color:#fff;border-color:#1f9d55}
+.badge.warn{background:var(--warn);color:#fff;border-color:var(--warn)}
+.mapwrap{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:#e9e4d8}
+.leaflet-container{font:inherit}
+.mapctl{position:absolute;right:10px;top:10px;z-index:500;display:grid;gap:6px;justify-items:end}
+.mapctl label,.mapctl button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;display:flex;align-items:center;gap:8px;min-height:40px;box-shadow:0 1px 4px #0002}
+.legend{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:4px;box-shadow:0 1px 4px #0002}
+.gpsbtn{position:absolute;left:10px;top:92px;z-index:500;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mute);display:grid;place-items:center;box-shadow:0 1px 4px #0002;padding:0}
+.gpsbtn[hidden],.gpsinfo[hidden]{display:none}
+.gpsbtn[data-s=wait]{color:var(--acc);animation:gpsP 1.2s ease-in-out infinite}
+.gpsbtn[data-s=on]{color:var(--acc)}
+.gpsbtn[data-s=follow]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+@keyframes gpsP{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.gpsbtn[data-s=wait]{animation:none}}
+.gpsdot{width:18px!important;height:18px!important;margin:-9px 0 0 -9px!important;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 1px #0006,0 1px 6px #0005}
+.gpsdot.old{background:#8a97a3}
+.gpsinfo{position:absolute;left:64px;top:92px;z-index:500;max-width:min(330px,calc(100% - 200px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.35;box-shadow:0 1px 4px #0002}
+.gpsinfo b{font-size:15px}.gpsinfo .w{color:#c0392b;font-weight:600}
+@media(max-width:600px){.gpsinfo{left:10px;right:10px;top:auto;bottom:48px;max-width:none}.gpson .legend{display:none}}
+.legend .sw{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
+.pin{display:grid;place-items:center}
+.pin .sym{width:16px;height:16px;box-shadow:0 0 0 2px #fff,0 1px 4px #0006}
+.pin.sel .sym{width:22px;height:22px;box-shadow:0 0 0 3px var(--acc),0 1px 4px #0006}
+.pin.dim{opacity:.4}
+.town{font:600 13px "Barlow Condensed",sans-serif;color:#3a4652;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;text-transform:none}
+.leaflet-names-pane{pointer-events:none}
+.nm span{position:absolute;white-space:nowrap;font:600 12.5px/1 "Barlow Condensed",Barlow,sans-serif;color:#22282e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 4px #fff;pointer-events:none}
+.nm .c{transform:translate(-50%,-50%)}.nm .l{transform:translate(-5px,-50%)}.nm .r{transform:translate(12px,-50%)}
+.nm b{font-weight:500;color:#555c62;margin-left:3px}
+.nm-s.big span{font-size:14px;font-weight:700}
+.nm-g span{font-style:italic}
+.nm-l span{color:#1b5aa6;font-style:italic;font-weight:500}
+.nm-v span,.nm-b span{color:#6a4f2c;font-style:italic;font-weight:500;letter-spacing:.3px}
+.nm-r span{color:#4d5359;font-style:italic;font-weight:500;font-size:11.5px}
+.bus{width:18px;height:18px;border-radius:5px;background:#0b6fb8;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 2px #fff;cursor:pointer}
+.bus.ski{background:#d2462a}.bus svg{width:12px;height:12px}
+.rt{display:inline-block;padding:1px 6px;margin:2px 3px 0 0;border-radius:4px;color:#fff;font:600 12px Barlow,sans-serif}
+.resort{font:700 12px Barlow,sans-serif;color:#3a2a8c;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;transform:translate(-50%,-50%);pointer-events:none}
+.thpin{width:22px;height:22px;border-radius:6px;background:#17212b;color:#fff;font:700 13px Barlow,sans-serif;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+.loading{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:600;background:var(--panel);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px}
+.loading[hidden]{display:none}
+/* detail */
+.detail{position:absolute;inset:0;background:var(--panel);overflow:auto;z-index:20;display:flex;flex-direction:column}
+.detail[hidden]{display:none}
+.dhead{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:8px 10px;z-index:2}
+.dbody{padding:14px 18px 60px;display:grid;gap:18px}
+.dbody h2{margin:0;font-size:clamp(30px,4vw,40px);line-height:1.05;font-weight:700;text-wrap:balance}
+.dbody h3{margin:0 0 6px;font-size:20px;font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kpi{background:var(--panel);padding:10px 12px}
+.kpi b{display:block;font:600 26px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.kpi span{font-size:12px;color:var(--mute)}
+.fig{position:relative;height:170px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.aspect{display:flex;gap:14px;align-items:center}
+.aspect svg{width:92px;height:92px;flex:none}
+.prose p{margin:0 0 10px;max-width:68ch}
+.tip{border-left:4px solid var(--warn);background:var(--soft);padding:10px 12px;border-radius:0 8px 8px 0}
+.links{display:grid;gap:6px}
+.links a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;min-height:44px}
+.links a:hover{background:var(--soft)}
+.links small{color:var(--mute)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:8px 14px;font-size:15px;font-weight:600}
+.btn.pri{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px;font:16px/1.4 Barlow,sans-serif}
+.note{font-size:13px;color:var(--mute)}
+.tabs{display:none}
+.toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#17212b;color:#fff;padding:10px 16px;border-radius:10px;z-index:2000;font-size:14px;max-width:90vw}
+.toast[hidden]{display:none}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);max-width:min(640px,94vw);padding:0}
+dialog::backdrop{background:#0008}
+dialog .in{padding:18px 20px;display:grid;gap:10px;font-size:15px}
+dialog h2{margin:0;font-size:28px}
+table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.uac{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;white-space:nowrap;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.uac::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--u)}
+.u-green{--u:#1f9d55}.u-yellow{--u:#f2c200}.u-orange{--u:#f07f12}.u-red{--u:#d6331f}
+.badge.nc{border-style:dashed;color:var(--mute)}
+.uacbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;background:var(--soft);border-radius:10px;padding:8px 10px}
+.uacbox .lv{font-weight:700;border-radius:6px;padding:1px 7px;background:var(--c);color:#111}
+.uacbox .d4,.uacbox .d5{color:#fff}
+.plan{display:grid;gap:10px}
+.plan .in{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.plan label{display:grid;gap:2px;font-size:12px;color:var(--mute);font-weight:600}
+.plan input,.plan select{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:4px 8px;background:var(--bg);font-size:15px;color:var(--ink)}
+.tl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;font-size:15px}
+.tl b{font-family:"Barlow Condensed",sans-serif;font-size:19px;font-weight:600}
+.alts{display:grid;gap:6px}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-height:44px}
+.alt:hover{background:var(--soft)}.alt small{grid-column:1/-1;color:var(--mute);font-size:12px}
+.src{margin:0;padding-left:18px;font-size:14px}.src li{margin:2px 0}
+.dleg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+.dleg i{display:inline-block;width:16px;height:4px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.form{display:grid;gap:10px}
+.form label{display:grid;gap:3px;font-size:13px;font-weight:600;color:var(--mute)}
+.form input,.form select,.form textarea{min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--bg);font-size:16px;color:var(--ink);font-weight:400}
+.form .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;font-size:14px;color:var(--mute)}
+@media(max-width:900px){
+ .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ .side,.mapwrap{grid-column:1;grid-row:2}
+ .app[data-view=map] .side{visibility:hidden}
+ .app[data-view=list] .mapwrap{visibility:hidden}
+ .tabs{display:flex;grid-row:3;border-top:1px solid var(--line);background:var(--panel);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+ .tabs button{flex:1;min-height:46px;border:0;background:none;font-weight:600;border-radius:10px}
+ .tabs button[aria-pressed=true]{background:var(--soft);color:var(--acc)}
+ .detail{position:fixed;inset:0;z-index:1500}
+ header .sub,.status span:last-child{display:none}
+ header{padding:8px 12px}
+ .hbtn .lg{display:none}.hbtn .sh{display:inline}
+ .hbtn{min-height:36px;padding:4px 10px;font-size:14px}
+ .legend{bottom:12px}
+ .mapctl label,.mapctl button{padding:6px 10px;min-height:36px;font-size:13px}
+}
+@media(max-width:420px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:22px}}
+@media(prefers-reduced-motion:no-preference){.card{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-view="list">
+ <header>
+  <h1>Wasatch Rando</h1><span class="sub">Ski de randonnée à moins de 2 h de Salt Lake City</span>
+  <span class="sp"></span>
+  <span class="status" id="net"><span class="dot"></span><span>…</span></span>
+  <button class="hbtn" id="aboutBtn" type="button"><span class="lg">Légende & avertissement</span><span class="sh">Infos</span></button>
+ </header>
+ <aside class="side">
+  <div class="filters">
+   <div class="row">
+    <input class="search" id="q" type="search" placeholder="Rechercher un sommet, un secteur…" aria-label="Rechercher">
+    <button class="iconbtn" id="moreBtn" type="button" aria-expanded="false" aria-controls="more" title="Plus de filtres">⚙</button>
+   </div>
+   <div class="row">
+    <select id="sort" aria-label="Trier par">
+     <option value="aes">Intérêt esthétique</option>
+     <option value="gain">Dénivelé</option>
+     <option value="ates">Exposition avalanche (ATES)</option>
+     <option value="slope">Pente max</option>
+     <option value="grade">Cotation</option>
+     <option value="drive">Temps de route</option>
+     <option value="dist">Distance</option>
+     <option value="name">Nom</option>
+    </select>
+    <button class="iconbtn" id="dir" type="button" title="Inverser l'ordre" aria-label="Inverser l'ordre">↓</button>
+    <div class="chips" id="atesChips"></div>
+   </div>
+   <div class="more" id="more" hidden>
+    <span class="lbl">Danger avalanche du jour (selon le bulletin UAC)</span>
+    <div class="danger" id="danger"></div>
+    <div class="uacbox" id="uacBox"></div>
+    <span class="lbl">Secteur</span>
+    <div class="chips" id="regChips"></div>
+    <span class="lbl">Orientation de la descente</span>
+    <div class="chips" id="aspChips"></div>
+    <span class="lbl">Dénivelé maximum</span>
+    <div class="range"><input type="range" id="gmax" min="300" max="2000" step="50"><span class="num" id="gmaxV"></span></div>
+    <div class="chips">
+     <button class="chip" id="favOnly" type="button" aria-pressed="false">★ Favoris</button>
+     <button class="chip" id="todo" type="button" aria-pressed="false">Pas encore faites</button>
+     <button class="chip" id="inView" type="button" aria-pressed="false">Zone visible sur la carte</button>
+     <button class="chip" id="reset" type="button">Réinitialiser</button>
+    </div>
+   </div>
+  </div>
+  <div class="bar"><span id="count"></span><span class="sp" style="flex:1"></span><button class="chip" id="impBtn" type="button" title="Ajouter une sortie depuis votre propre trace GPX">+ Importer GPX</button><button class="chip" id="allGpx" type="button" title="Exporter les traces de la liste">Exporter</button></div>
+  <div class="list" id="list" role="list"></div>
+  <section class="detail" id="detail" hidden aria-label="Fiche de la sortie"></section>
+ </aside>
+ <div class="mapwrap">
+  <div id="map" aria-label="Carte des sorties"></div>
+  <div class="loading" id="loading" hidden>Chargement du relief…</div>
+  <div class="mapctl">
+   <label><input type="checkbox" id="slopeT" checked> Pentes ≥30°</label>
+   <label><input type="checkbox" id="routesT" checked> Toutes les traces</label>
+   <label><input type="checkbox" id="namesT" checked> Noms des lieux</label>
+   <label><input type="checkbox" id="resortT" checked> Domaines skiables</label>
+   <label id="busL"><input type="checkbox" id="busT" checked> Arrêts de bus</label>
+   <button type="button" id="fitAll">Vue d'ensemble</button>
+  </div>
+  <button type="button" class="gpsbtn" id="gpsBtn" data-s="off" aria-pressed="false" title="Ma position (GPS)" aria-label="Ma position (GPS)" hidden>
+   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+  </button>
+  <div class="gpsinfo" id="gpsInfo" role="status" aria-live="polite" hidden></div>
+  <div class="legend" id="legend">
+   <div><span class="sw" style="background:#ffd640"></span>30–35°</div>
+   <div><span class="sw" style="background:#ff8c28"></span>35–40°</div>
+   <div><span class="sw" style="background:#e63228"></span>40–45°</div>
+   <div><span class="sw" style="background:#a01e78"></span>45–50°</div>
+   <div><span class="sw" style="background:#461e5a"></span>&gt; 50°</div>
+  </div>
+ </div>
+ <nav class="tabs" aria-label="Affichage">
+  <button type="button" data-v="list" aria-pressed="true">Liste</button>
+  <button type="button" data-v="map" aria-pressed="false">Carte</button>
+ </nav>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<dialog id="imp"><form class="in form" id="impForm" method="dialog">
+ <h2>Importer une trace GPX</h2>
+ <p class="note" style="margin:0">La trace reste sur cet appareil. Le dénivelé vient des altitudes du fichier ; la pente du terrain le long de la trace est lue sur la carte des pentes (hors ligne, résolution ≈ 10–20 m). Le point le plus haut sépare montée et descente.</p>
+ <label class="drop" id="impDrop">Choisir un fichier .gpx (ou le déposer ici)<input type="file" id="impFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="margin-top:8px"></label>
+ <div id="impSum" class="uacbox" hidden></div>
+ <label>Nom de la sortie<input id="impName" required maxlength="80"></label>
+ <div class="g2">
+  <label>Exposition ATES<select id="impAtes"><option value="1">1 Simple</option><option value="2" selected>2 Exigeant</option><option value="3">3 Complexe</option></select></label>
+  <label>Intérêt esthétique<select id="impAes"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+  <label>Cotation (Toponeige)<input id="impGrade" placeholder="ex. 2.3" maxlength="8"></label>
+  <label>Orientation de la descente<select id="impAsp"></select></label>
+ </div>
+ <label>Topo / notes<textarea id="impTopo" maxlength="2000"></textarea></label>
+ <div class="btns"><button class="btn pri" type="submit" id="impSave" disabled>Ajouter la sortie</button><button class="btn" type="button" id="impCancel">Annuler</button></div>
+</form></dialog>
+<dialog id="about"><div class="in">
+ <h2>Légende & avertissement</h2>
+ <p><b>Exposition avalanche (ATES)</b> — échelle canadienne d'exposition au terrain avalancheux, qui décrit le terrain et non le danger du jour :</p>
+ <table>
+  <tr><td><span class="ates"><i class="sym s1"></i>1 Simple</span></td><td>Pentes faibles ou forêt, brèves expositions à des couloirs bien identifiés.</td></tr>
+  <tr><td><span class="ates"><i class="sym s2"></i>2 Exigeant</span></td><td>Exposition à des pentes avalancheuses connues ; options pour les éviter ou réduire l'exposition.</td></tr>
+  <tr><td><span class="ates"><i class="sym s3"></i>3 Complexe</span></td><td>Exposition multiple et prolongée à des pentes raides, couloirs et pièges de terrain ; peu d'options pour réduire l'exposition.</td></tr>
+ </table>
+ <p><b>Filtre « danger du jour »</b> : grise les sorties dont le terrain dépasse ce qui est couramment conseillé (risque 3 marqué → ATES ≤ 2 ; 4 fort → ATES 1 ; 5 très fort → aucune). C'est une aide de tri, pas une décision.</p>
+ <p><b>Cote UAC</b> — cote de l'itinéraire publiée par le Utah Avalanche Center (vert → rouge : terrain de plus en plus exposé), quand elle existe : <span class="uac u-green">vert</span> <span class="uac u-yellow">jaune</span> <span class="uac u-orange">orange</span> <span class="uac u-red">rouge</span>.</p>
+ <p><b>Montée et descente</b> : la montée (bleu) suit le relief en évitant les pentes raides ; la descente (couleurs) suit la ligne de plus grande pente dans l'orientation annoncée, puis rejoint le départ. Couleur = pente du terrain sous la trace : <span class="dleg"><span><i style="background:#2e9e5b"></i>&lt; 25°</span><span><i style="background:#9bc53d"></i>25–30°</span><span><i style="background:#ffd640"></i>30–35°</span><span><i style="background:#ff8c28"></i>35–40°</span><span><i style="background:#e63228"></i>40–45°</span><span><i style="background:#a01e78"></i>≥ 45°</span></span></p>
+ <p><b>Planificateur</b> : durée selon la méthode Munter (montée ≈ 4 unités/h, descente ≈ 10 unités/h ; 1 unité = 1 km ou 100 m de dénivelé), lever et coucher du soleil calculés au départ. Les conseils horaires de printemps (neige transformée) dépendent de l'orientation et restent des repères.</p>
+ <p><b>Ma position (GPS)</b> : le bouton cible sous le zoom affiche votre position, l'altitude GPS, la pente du terrain sous vos pieds et l'écart à la trace de la sortie ouverte (ou la trace la plus proche). Le GPS du téléphone fonctionne sans réseau ; la carte des pentes et les traces sont en cache. Toucher une fois : suivi ; déplacer la carte suspend le suivi ; toucher à nouveau : recentrer, puis arrêter. Le bouton n'apparaît que si le navigateur autorise la localisation pour cette page (le lecteur d'artefacts de claude.ai la bloque : ouvrez une copie hébergée de l'application). Position indicative : ne remplace ni une carte, ni une boussole, ni un GPS dédié.</p>
+ <p><b>Sources</b> : chaque fiche liste les topos consultés pour recouper dénivelé, orientation et ligne. « Non recoupé » signale une sortie sans source trouvée en ligne.</p>
+ <p><b>Cotation</b> : échelle de ski Toponeige (1.1 facile → 5.x extrême) appliquée à la descente principale. <b>Intérêt esthétique</b> : cadre, beauté de la ligne et vue, de 1 à 5 ★ — appréciation subjective.</p>
+ <p><b>Carte</b> : relief ombré et pentes calculés depuis le modèle numérique de terrain USGS (≈ 15–30 m). Les couloirs étroits sont sous-estimés.</p>
+ <p><b>Domaines skiables</b> : contours OpenStreetMap (© contributeurs OpenStreetMap, ODbL), approximatifs ; Nordic Valley, Beaver Mountain et Cherry Peak ne sont pas cartographiés.</p>
+ <p><b>Bus</b> : arrêts et lignes UTA (fichier GTFS officiel, service du 6 déc. 2026 au 10 avril 2027), données fournies avec l'autorisation d'UTA. Lignes de ski en rouge ; vérifiez les horaires du jour sur <a href="https://www.rideuta.com/Rider-Info/Ski-Service" target="_blank" rel="noopener">rideuta.com</a>.</p>
+ <p class="tip"><b>À lire.</b> Les traces sont générées automatiquement à partir du relief entre le départ et le sommet : elles sont <b>indicatives</b> et ne remplacent ni un topo, ni une trace réelle, ni le jugement sur place. Dénivelés et distances sont approximatifs. Consultez toujours le bulletin du <a href="https://utahavalanchecenter.org" rel="noopener">Utah Avalanche Center</a> et l'état des routes avant de partir.</p>
+ <div class="btns"><button class="btn pri" type="button" id="aboutClose">Fermer</button></div>
+</div></dialog>
+<script src="data.js"></script>
+<script src="names.js"></script>
+<script src="bus.js"></script>
+<script src="resorts.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
+<script>
+{
+const BASE = window.TOURS || [];
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('wr.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('wr.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+const DEF = {q:'', sort:'aes', dir:-1, ates:[], regs:[], asps:[], gmax:2000, danger:0, fav:false, todo:false, inView:false, uacAuto:true};
+let st = Object.assign({}, DEF, store.get('filters', {}));
+const favs = new Set(store.get('favs', []));
+const done = store.get('done', {});
+const notes = store.get('notes', {});
+let custom = store.get('custom', []);
+let selId = null;
+let T = [], byId = {}, REGS = [];
+function setData() { T = BASE.concat(custom); byId = Object.fromEntries(T.map(t => [t.id, t])); REGS = [...new Set(T.map(t => t.reg))]; }
+setData();
+const ASP = ['N','NE','E','SE','S','SW','W','NW'];
+const ASPFR = {N:'N',NE:'NE',E:'E',SE:'SE',S:'S',SW:'SO',W:'O',NW:'NO'};
+const ATESN = {1:'Simple',2:'Exigeant',3:'Complexe'};
+const DANGER = [[1,'1 Faible'],[2,'2 Limité'],[3,'3 Marqué'],[4,'4 Fort'],[5,'5 Très fort']];
+const DNAME = ['—','Faible','Limité','Marqué','Fort','Très fort'];
+const UACCOL = {green:['vert',1], yellow:['jaune',2], orange:['orange',3], red:['rouge',4]};
+const maxAtes = d => d === 0 ? 3 : d <= 2 ? 3 : d === 3 ? 2 : d === 4 ? 1 : 0;
+const UAC = {"Big Cottonwood":"salt-lake","Little Cottonwood":"salt-lake","Brighton":"salt-lake","Millcreek":"salt-lake","Lone Peak":"salt-lake",
+  "Provo / Timpanogos":"provo","American Fork":"provo","Nebo":"provo","Ogden":"ogden","Wellsville":"logan","Uintas":"uintas"};
+const UACN = {'salt-lake':'Salt Lake','provo':'Provo','ogden':'Ogden','logan':'Logan','uintas':'Uintas'};
+const regionOf = t => t.uacReg || UAC[t.reg] || 'salt-lake';
+const sym = a => `<i class="sym s${a}" aria-hidden="true"></i>`;
+const stars = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+const uacBadge = t => t.uac ? `<span class="uac u-${t.uac[0]}" title="Cote UAC de l'itinéraire : ${esc(t.uac[1])}">UAC ${UACCOL[t.uac[0]][0]}</span>` : '';
+const slopeTxt = t => t.slope ? (t.slopeMin ? '≥ ' : '') + t.slope + '°' : '?';
+const save = () => { store.set('filters', st); };
+const toast = m => { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); };
+const hav = (a, b, c, d) => { const R = 6371, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+  return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y)); };
+const brng = (a, b, c, d) => { const r = Math.PI / 180, y = Math.sin((d - b) * r) * Math.cos(c * r),
+  x = Math.cos(a * r) * Math.sin(c * r) - Math.sin(a * r) * Math.cos(c * r) * Math.cos((d - b) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+const SLC = [[25,'#2e9e5b'],[30,'#9bc53d'],[35,'#ffd640'],[40,'#ff8c28'],[45,'#e63228'],[999,'#a01e78']];
+const slc = s => SLC.find(([m]) => s < m)[1];
+
+/* ---------- bulletin UAC ---------- */
+const dayKey = (d = new Date()) => d.toLocaleDateString('en-CA', {timeZone: 'America/Denver'});
+let uacD = store.get('uac', {});
+let uacState = window.claude ? 'artifact' : 'idle';
+const fresh = r => uacD[r] && uacD[r].day === dayKey() ? uacD[r] : null;
+const dangerFor = t => st.danger === -1 ? ((fresh(regionOf(t)) || {}).lv || 0) : st.danger;
+const limitFor = t => maxAtes(dangerFor(t));
+function findKey(o, k, depth) {
+  if (!o || typeof o !== 'object' || depth > 7) return undefined;
+  if (Object.prototype.hasOwnProperty.call(o, k)) return o[k];
+  for (const v of Object.values(o)) { const r = findKey(v, k, depth + 1); if (r !== undefined) return r; }
+  return undefined;
+}
+async function fetchUAC(reg) {
+  const r = await fetch(`https://utahavalanchecenter.org/forecast/${reg}/json`, {cache: 'no-store'});
+  if (!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  const rose = String(findKey(j, 'overall_danger_rose', 0) || '').split(',').map(Number).filter(n => isFinite(n) && n > 0);
+  if (!rose.length) throw new Error('format');
+  let issued = findKey(j, 'date_issued', 0) || '';
+  if (/^\d{9,10}$/.test(String(issued))) issued = new Date(+issued * 1000).toLocaleString('fr-FR', {timeZone: 'America/Denver', dateStyle: 'short', timeStyle: 'short'});
+  return {lv: Math.min(5, Math.ceil(Math.max(...rose) / 2)), day: dayKey(), issued: String(issued).slice(0, 60), at: Date.now()};
+}
+async function refreshUAC(manual) {
+  if (window.claude) { uacState = 'artifact'; renderUAC(); if (manual) toast('Lecture automatique du bulletin disponible dans la version hébergée'); return; }
+  if (!navigator.onLine) { uacState = 'offline'; renderUAC(); return; }
+  uacState = 'loading'; renderUAC();
+  const regs = [...new Set(T.map(regionOf))];
+  const res = await Promise.allSettled(regs.map(r => fetchUAC(r).then(v => { uacD[r] = v; })));
+  store.set('uac', uacD);
+  const ok = res.filter(r => r.status === 'fulfilled').length;
+  uacState = ok ? (ok === regs.length ? 'ok' : 'partial') : 'err';
+  if (ok && st.uacAuto && st.danger === 0) { st.danger = -1; toast('Bulletin UAC du jour appliqué au tri'); }
+  update(); if (selId) renderDanger(byId[selId]);
+}
+function renderUAC() {
+  const regs = [...new Set(T.map(regionOf))];
+  const chips = regs.map(r => { const f = fresh(r);
+    return `<span>${UACN[r] || r} ${f ? `<span class="lv d${f.lv}">${f.lv} ${DNAME[f.lv]}</span>` : '<span class="note">—</span>'}</span>`; }).join('');
+  const msg = {artifact: 'Lecture automatique dans la version hébergée seulement ; choisissez le niveau ci-dessus.',
+    offline: 'Hors ligne : bulletin non actualisé.', loading: 'Lecture du bulletin…', err: 'Bulletin illisible depuis ce site (accès refusé par l\'UAC) : choisissez le niveau ci-dessus.',
+    partial: 'Certains secteurs n\'ont pas pu être lus.', ok: 'Bulletins du jour lus sur utahavalanchecenter.org.', idle: ''}[uacState];
+  $('#uacBox').innerHTML = `<b>UAC</b>${chips}<span class="note" style="flex-basis:100%">${esc(msg)}</span>
+    <button class="chip" type="button" id="uacRe">Actualiser</button><a class="chip" href="https://utahavalanchecenter.org/forecasts" target="_blank" rel="noopener" style="text-decoration:none">Bulletins ↗</a>`;
+  $('#uacRe').onclick = () => refreshUAC(true);
+}
+
+/* ---------- filters UI ---------- */
+$('#atesChips').innerHTML = [1,2,3].map(a => `<button class="chip" type="button" data-a="${a}" title="ATES ${ATESN[a]}">${sym(a)}${ATESN[a]}</button>`).join('');
+function renderRegChips() { $('#regChips').innerHTML = REGS.map(r => `<button class="chip" type="button" data-r="${esc(r)}">${esc(r)}</button>`).join(''); }
+renderRegChips();
+$('#aspChips').innerHTML = ASP.map(a => `<button class="chip" type="button" data-s="${a}">${ASPFR[a]}</button>`).join('');
+$('#danger').innerHTML = `<button type="button" data-d="-1" title="Niveau lu dans le bulletin UAC du jour, secteur par secteur">Auto UAC</button>` +
+  DANGER.map(([v, l]) => `<button type="button" class="d${v}" data-d="${v}">${l}</button>`).join('');
+function syncUI() {
+  $('#q').value = st.q; $('#sort').value = st.sort; $('#dir').textContent = st.dir < 0 ? '↓' : '↑';
+  document.querySelectorAll('#atesChips .chip').forEach(b => b.setAttribute('aria-pressed', st.ates.includes(+b.dataset.a)));
+  document.querySelectorAll('#regChips .chip').forEach(b => b.setAttribute('aria-pressed', st.regs.includes(b.dataset.r)));
+  document.querySelectorAll('#aspChips .chip').forEach(b => b.setAttribute('aria-pressed', st.asps.includes(b.dataset.s)));
+  document.querySelectorAll('#danger button').forEach(b => b.setAttribute('aria-pressed', st.danger === +b.dataset.d));
+  $('#gmax').value = st.gmax; $('#gmaxV').textContent = st.gmax >= 2000 ? 'tous' : '≤ ' + st.gmax + ' m';
+  $('#favOnly').setAttribute('aria-pressed', st.fav); $('#todo').setAttribute('aria-pressed', st.todo); $('#inView').setAttribute('aria-pressed', st.inView);
+  const n = st.regs.length + st.asps.length + (st.gmax < 2000) + (st.danger !== 0) + st.fav + st.todo + st.inView;
+  $('#moreBtn').textContent = n ? '⚙ ' + n : '⚙';
+}
+const toggle = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+$('#atesChips').onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; st.ates = toggle(st.ates, +b.dataset.a); update(); };
+$('#regChips').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; st.regs = toggle(st.regs, b.dataset.r); update(); };
+$('#aspChips').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; st.asps = toggle(st.asps, b.dataset.s); update(); };
+$('#danger').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const d = +b.dataset.d;
+  if (st.danger === -1 || d === -1) st.uacAuto = d === -1 && st.danger !== -1;
+  st.danger = st.danger === d ? 0 : d; update(); if (selId) renderDanger(byId[selId]); };
+$('#q').oninput = e => { st.q = e.target.value; update(); };
+$('#sort').onchange = e => { st.sort = e.target.value; st.dir = ['name','drive','dist','ates'].includes(st.sort) ? 1 : -1; update(); };
+$('#dir').onclick = () => { st.dir = -st.dir; update(); };
+$('#gmax').oninput = e => { st.gmax = +e.target.value; update(); };
+$('#favOnly').onclick = () => { st.fav = !st.fav; update(); };
+$('#todo').onclick = () => { st.todo = !st.todo; update(); };
+$('#inView').onclick = () => { st.inView = !st.inView; update(); };
+$('#reset').onclick = () => { st = Object.assign({}, DEF); update(); };
+$('#moreBtn').onclick = () => { const m = $('#more'); m.hidden = !m.hidden; $('#moreBtn').setAttribute('aria-expanded', !m.hidden); };
+
+function filtered() {
+  const q = st.q.trim().toLowerCase();
+  const b = st.inView && map ? map.getBounds() : null;
+  return T.filter(t => (!q || (t.name + ' ' + t.reg + ' ' + t.top + ' ' + t.thName).toLowerCase().includes(q))
+    && (!st.ates.length || st.ates.includes(t.ates))
+    && (!st.regs.length || st.regs.includes(t.reg))
+    && (!st.asps.length || t.aspects.some(a => st.asps.includes(a)))
+    && t.gain <= st.gmax
+    && (!st.fav || favs.has(t.id)) && (!st.todo || !done[t.id])
+    && (!b || b.contains([t.topLat, t.topLon])));
+}
+function sorted(list) {
+  const k = {aes: t => t.aes * 10000 + t.gain, gain: t => t.gain, ates: t => t.ates * 100 + t.slope, slope: t => t.slope,
+    grade: t => parseFloat(t.grade) || 0, drive: t => t.drive, dist: t => t.dist}[st.sort];
+  const out = [...list];
+  if (st.sort === 'name') out.sort((a, b) => st.dir * a.name.localeCompare(b.name, 'fr'));
+  else out.sort((a, b) => st.dir * (k(a) - k(b)) || a.name.localeCompare(b.name, 'fr'));
+  return out;
+}
+function card(t) {
+  const off = t.ates > limitFor(t);
+  return `<div class="card${t.id === selId ? ' sel' : ''}${off ? ' off' : ''}" role="listitem" tabindex="0" data-id="${t.id}">
+   <div><h3>${esc(t.name)}</h3><div class="meta">${esc(t.reg)} · ${t.drive} min de route${t.season ? ' · ' + esc(t.season) : ''}</div></div>
+   <button class="star" type="button" data-fav="${t.id}" aria-pressed="${favs.has(t.id)}" aria-label="Favori">★</button>
+   <div class="stats">
+    <span class="stat"><b>${t.gain}</b><span>m D+</span></span>
+    <span class="stat"><b>${slopeTxt(t)}</b><span>max</span></span>
+    <span class="stat"><b>${esc(t.grade || '–')}</b><span>cot.</span></span>
+    <span class="ates">${sym(t.ates)}${ATESN[t.ates]}</span>
+    <span class="aes" aria-label="Intérêt ${t.aes} sur 5">${stars(t.aes)}</span>
+    <span class="badge">${t.aspects.map(a => ASPFR[a]).join(' ')}</span>${uacBadge(t)}
+    ${t.custom ? '<span class="badge">Ma trace</span>' : ''}${done[t.id] ? '<span class="badge done">Faite</span>' : ''}${off ? '<span class="badge warn">Terrain trop exposé ce jour</span>' : ''}
+   </div></div>`;
+}
+let visible = [];
+function update() {
+  save(); syncUI(); renderUAC();
+  visible = sorted(filtered());
+  $('#list').innerHTML = visible.length ? visible.map(card).join('') :
+    '<p class="note" style="padding:16px">Aucune sortie ne correspond. <button class="chip" type="button" id="reset2">Réinitialiser les filtres</button></p>';
+  const r2 = $('#reset2'); if (r2) r2.onclick = () => { st = Object.assign({}, DEF); update(); };
+  $('#count').innerHTML = `<b>${visible.length}</b> sortie${visible.length > 1 ? 's' : ''} sur ${T.length}`;
+  refreshMarkers();
+}
+$('#list').addEventListener('click', e => {
+  const f = e.target.closest('[data-fav]');
+  if (f) { e.stopPropagation(); const id = f.dataset.fav; favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favs', [...favs]); update(); return; }
+  const c = e.target.closest('.card'); if (c) openTour(c.dataset.id);
+});
+$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('card')) openTour(e.target.dataset.id); });
+$('#list').addEventListener('mouseover', e => { const c = e.target.closest('.card'); hover(c ? c.dataset.id : null); });
+$('#list').addEventListener('mouseleave', () => hover(null));
+
+/* ---------- map ---------- */
+let map = null;
+let pending = 0;
+const busy = d => { pending += d; $('#loading').hidden = pending <= 0; };
+let idxP = null; const atlases = {};
+const getIndex = () => idxP || (idxP = fetch('tiles/index.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(e => { idxP = null; throw e; }));
+function atlas(name) {
+  if (!atlases[name]) {
+    busy(1);
+    atlases[name] = new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = 'tiles/' + name; })
+      .finally(() => busy(-1));
+    atlases[name].catch(() => { delete atlases[name]; });
+  }
+  return atlases[name];
+}
+async function drawTile(kind, c, cv) {
+  const ctx = cv.getContext('2d'); const idx = (await getIndex())[kind];
+  for (let z = Math.min(c.z, 14); z >= (kind === 's' ? 12 : 8); z--) {
+    const dz = c.z - z, px = c.x >> dz, py = c.y >> dz, sub = 256 >> dz;
+    if (sub < 4) break;
+    const e = idx[`${z}/${px}/${py}`]; if (!e) continue;
+    const im = await atlas(e[0]);
+    ctx.imageSmoothingEnabled = kind !== 's' || dz === 0;
+    ctx.drawImage(im, e[1] * 256 + (c.x - (px << dz)) * sub, e[2] * 256 + (c.y - (py << dz)) * sub, sub, sub, 0, 0, 256, 256);
+    return;
+  }
+}
+const PackLayer = L.GridLayer.extend({
+  createTile(c, cb) { const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    drawTile(this.options.kind, c, cv).then(() => cb(null, cv), () => cb(null, cv)); return cv; }
+});
+const markers = {}; const lines = {}; let selLayer = null;
+function pinIcon(t, sel, dim) {
+  return L.divIcon({className: 'pin' + (sel ? ' sel' : '') + (dim && !sel ? ' dim' : ''), html: sym(t.ates), iconSize: sel ? [26, 26] : [20, 20]});
+}
+function addToMap(t) {
+  lines[t.id] = L.polyline(t.line.map(p => [p[0], p[1]]), {color: t.custom ? '#7a3fd1' : '#1f5bd6', weight: 2.5, opacity: 0.55}).on('click', () => openTour(t.id));
+  markers[t.id] = L.marker([t.topLat, t.topLon], {icon: pinIcon(t), title: t.name, riseOnHover: true}).on('click', () => openTour(t.id)).addTo(map);
+}
+function removeFromMap(id) { if (!map) return; [markers, lines].forEach(o => { if (o[id]) { o[id].remove(); delete o[id]; } }); }
+function initMap() {
+  map = L.map('map', {minZoom: 8, maxZoom: 16, zoomSnap: 0.5, maxBounds: [[39.5, -112.6], [42.0, -110.3]], maxBoundsViscosity: 0.8, preferCanvas: false});
+  map.attributionControl.setPrefix('').addAttribution('Relief : USGS 3DEP / Mapzen Terrain Tiles · Bus : UTA · Domaines : © OpenStreetMap');
+  new PackLayer({kind: 'h', maxNativeZoom: 16, keepBuffer: 3}).addTo(map);
+  const slope = new PackLayer({kind: 's', opacity: 0.55, minZoom: 11, keepBuffer: 3});
+  const syncSlope = () => { const on = $('#slopeT').checked; on ? slope.addTo(map) : slope.remove(); $('#legend').hidden = !on; };
+  $('#slopeT').onchange = syncSlope; syncSlope();
+  [['Salt Lake City', 40.7608, -111.891], ['Ogden', 41.223, -111.9738], ['Provo', 40.2338, -111.6585], ['Park City', 40.6461, -111.498],
+   ['Heber City', 40.507, -111.413], ['Kamas', 40.643, -111.28], ['Sandy', 40.5649, -111.8389], ['Alta', 40.5884, -111.6386], ['Brighton', 40.6015, -111.5808],
+   ['Logan', 41.737, -111.8338], ['Brigham City', 41.5102, -112.0155]]
+    .forEach(([n, a, b]) => L.marker([a, b], {interactive: false, icon: L.divIcon({className: 'town', html: esc(n), iconSize: [120, 16], iconAnchor: [0, 8]})}).addTo(map));
+  T.forEach(addToMap);
+  const syncRoutes = () => T.forEach(t => { const l = lines[t.id]; if (!l) return; const show = $('#routesT').checked && map.getZoom() >= 12 && visible.includes(t);
+    show ? l.addTo(map) : l.remove(); });
+  $('#routesT').onchange = syncRoutes; map.on('zoomend', syncRoutes); refreshMarkers.routes = syncRoutes;
+  map.on('moveend', () => { if (st.inView) update(); placeNames(); });
+  map.createPane('names').style.zIndex = 450;
+  nameLayer = L.layerGroup().addTo(map);
+  $('#namesT').onchange = placeNames;
+  map.createPane('bus').style.zIndex = 460;
+  map.createPane('resorts').style.zIndex = 390;
+  resortLayer = L.layerGroup(); buildResorts();
+  const syncResorts = () => { $('#resortT').checked ? resortLayer.addTo(map) : resortLayer.remove(); };
+  $('#resortT').onchange = syncResorts; syncResorts();
+  busLayer = L.layerGroup().addTo(map);
+  $('#busT').onchange = placeBus; map.on('zoomend moveend', placeBus);
+  if (!BUS.stops.length) $('#busL').hidden = true;
+  $('#fitAll').onclick = () => map.fitBounds(L.latLngBounds(T.map(t => [t.topLat, t.topLon])).pad(0.05));
+  map.fitBounds(L.latLngBounds(BASE.filter(t => ['Big Cottonwood','Little Cottonwood','Brighton','Millcreek'].includes(t.reg)).map(t => [t.topLat, t.topLon])).pad(0.15));
+}
+/* toponymes USGS (GNIS) : sommets, cols, lacs, combes ; placement sans chevauchement, par importance */
+const NAMES = window.NAMES || [];
+let nameLayer = null;
+function placeNames() {
+  if (!map || !nameLayer) return;
+  nameLayer.clearLayers();
+  if (!$('#namesT').checked) return;
+  const z = map.getZoom(), b = map.getBounds().pad(0.1), boxes = [];
+  const pins = Object.values(markers).filter(m => map.hasLayer(m)).map(m => map.latLngToContainerPoint(m.getLatLng()));
+  pins.forEach(q => boxes.push([q.x - 12, q.y - 12, q.x + 12, q.y + 12]));
+  document.querySelectorAll('#map .town').forEach(el => { const r = el.getBoundingClientRect(), o = $('#map').getBoundingClientRect();
+    boxes.push([r.left - o.left, r.top - o.top - 2, r.left - o.left + el.textContent.length * 7, r.bottom - o.top + 2]); });
+  for (const n of NAMES) {
+    if (n[5] > z || !b.contains([n[2], n[3]])) continue;
+    const pt = map.latLngToContainerPoint([n[2], n[3]]), sym = n[1] === 's' || n[1] === 'g';
+    const onPin = sym && pins.some(q => Math.abs(q.x - pt.x) < 12 && Math.abs(q.y - pt.y) < 12);
+    const big = n[1] === 's' && n[5] <= z - 2, w = (n[0].length + (sym ? 7 : 0)) * (big ? 7 : 6.1) + 6;
+    const box = onPin ? [pt.x + 13, pt.y - 9, pt.x + 13 + w, pt.y + 9] : sym ? [pt.x - 6, pt.y - 9, pt.x + w, pt.y + 9] : [pt.x - w / 2, pt.y - 9, pt.x + w / 2, pt.y + 9];
+    if (boxes.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+    boxes.push(box);
+    const html = sym ? `<span class="${onPin ? 'r' : 'l'}">${onPin ? '' : n[1] === 's' ? '▲ ' : ')( '}${esc(n[0])}${n[4] ? `<b>${n[4]}</b>` : ''}</span>` : `<span class="c">${esc(n[0])}</span>`;
+    nameLayer.addLayer(L.marker([n[2], n[3]], {pane: 'names', interactive: false, keyboard: false,
+      icon: L.divIcon({className: 'nm nm-' + n[1] + (big ? ' big' : ''), html, iconSize: [0, 0]})}));
+    if (boxes.length > 250) break;
+  }
+}
+/* arrêts de bus UTA (GTFS) : lignes de ski en rouge, autres lignes en bleu */
+const BUS = window.BUS || {routes: {}, stops: []};
+let busLayer = null;
+const BUS_SVG = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H7v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 3 16V5a2 2 0 0 1 2-2zm1 3v5h12V6H6zm1.5 8a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>';
+const busSki = s => s[3].some(r => BUS.routes[r] && BUS.routes[r][3]);
+const rtBadge = r => { const x = BUS.routes[r]; return x ? `<span class="rt" style="background:${x[2]}" title="${esc(x[1])}">${esc(x[0])}</span>` : ''; };
+function placeBus() {
+  if (!map || !busLayer) return;
+  busLayer.clearLayers();
+  if (!$('#busT').checked) return;
+  const z = map.getZoom(), b = map.getBounds().pad(0.1);
+  for (const s of BUS.stops) {
+    const ski = busSki(s);
+    if (s.mtn === undefined) s.mtn = ski && (T.some(t => !t.custom && hav(t.thLat, t.thLon, s[1], s[2]) < 3) || RESORTS.some(r => inPoly(s[1], s[2], r[2])));
+    if (z < (s.mtn ? 11 : 13) || !b.contains([s[1], s[2]])) continue;
+    busLayer.addLayer(L.marker([s[1], s[2]], {pane: 'bus', title: s[0], keyboard: false,
+      icon: L.divIcon({className: '', html: `<div class="bus${ski ? ' ski' : ''}">${BUS_SVG}</div>`, iconSize: [18, 18]})})
+      .bindPopup(`<b>${esc(s[0])}</b><br>${s[3].map(rtBadge).join('')}<br><a href="https://www.rideuta.com/Rider-Info/Ski-Service" target="_blank" rel="noopener">Horaires UTA ↗</a>`));
+  }
+}
+/* domaines skiables (contours OpenStreetMap) */
+const RESORTS = window.RESORTS || [];
+let resortLayer = null;
+const resortTxt = r => `<b>${esc(r[0])}</b> — domaine skiable<br><span class="note">Contour OpenStreetMap, approximatif.</span><br>La montée à peau dans le domaine suit le règlement de la station (titre ou inscription, itinéraires imposés, horaires). Hors heures d'ouverture, damage et déclenchements préventifs d'avalanches à l'explosif. Ne jamais franchir une corde ou une porte fermée.<br>${r[1] ? `<a href="${r[1]}" target="_blank" rel="noopener">Règlement de montée ↗</a> · ` : ''}<a href="https://utahavalanchecenter.org/education/resort-uphill-travel-policies" target="_blank" rel="noopener">Règles de montée des stations (UAC) ↗</a>`;
+function buildResorts() {
+  RESORTS.forEach(r => {
+    resortLayer.addLayer(L.polygon(r[2], {pane: 'resorts', color: '#4b36b3', weight: 1.6, dashArray: '6 4', fillColor: '#6a55d8', fillOpacity: 0.13}).bindPopup(resortTxt(r)));
+    const c = L.polygon(r[2]).getBounds().getCenter();
+    resortLayer.addLayer(L.marker(c, {pane: 'resorts', interactive: false, keyboard: false, icon: L.divIcon({className: '', html: `<div class="resort">${esc(r[0])}</div>`, iconSize: [0, 0]})}));
+  });
+}
+function inPoly(la, lo, pg) {
+  let ins = false;
+  for (let i = 0, j = pg.length - 1; i < pg.length; j = i++) {
+    const [ya, xa] = pg[i], [yb, xb] = pg[j];
+    if ((ya > la) !== (yb > la) && lo < (xb - xa) * (la - ya) / (yb - ya) + xa) ins = !ins;
+  }
+  return ins;
+}
+/* domaines où la trace passe au moins 300 m (échantillonnage tous les 25 m), pour ignorer les simples frôlements */
+function resortsCrossed(t) {
+  if (t._rc) return t._rc;
+  return t._rc = RESORTS.filter(r => {
+    let m = 0;
+    for (const L of [t.line || [], t.dline || []]) for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1], b = L[i], d = hav(a[0], a[1], b[0], b[1]) * 1000, n = Math.max(1, Math.round(d / 25));
+      for (let k = 0; k < n; k++) { const f = (k + 0.5) / n; if (inPoly(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, r[2])) m += d / n; }
+    }
+    return m >= 300;
+  });
+}
+function busNear(t, km = 1.5) {
+  const out = BUS.stops.map(s => ({s, d: hav(t.thLat, t.thLon, s[1], s[2])})).filter(o => o.d <= km).sort((a, b) => a.d - b.d);
+  const seen = new Set(), res = [];
+  for (const o of out) { const k = o.s[3].join(); if (seen.has(k)) continue; seen.add(k); res.push(o); if (res.length >= 3) break; }
+  return res;
+}
+function refreshMarkers() {
+  if (!map) return;
+  const vis = new Set(visible.map(t => t.id));
+  T.forEach(t => { const m = markers[t.id]; if (!m) return;
+    if (!vis.has(t.id) && t.id !== selId) { m.remove(); return; }
+    m.setIcon(pinIcon(t, t.id === selId, t.ates > limitFor(t))); m.addTo(map); });
+  if (refreshMarkers.routes) refreshMarkers.routes();
+  placeNames();
+}
+function hover(id) {
+  if (!map) return;
+  Object.entries(lines).forEach(([k, l]) => l.setStyle({weight: k === id ? 5 : 2.5, opacity: k === id ? 0.95 : 0.55}));
+}
+function showRoute(t, fit) {
+  if (selLayer) selLayer.remove();
+  const ll = t.line.map(p => [p[0], p[1]]);
+  const ly = [L.polyline(ll, {color: '#fff', weight: 8, opacity: 0.9}), L.polyline(ll, {color: t.custom ? '#7a3fd1' : '#1f5bd6', weight: 4.5})];
+  const dl = t.dline || [];
+  if (dl.length > 1 && !t.dSame) {
+    ly.push(L.polyline(dl.map(p => [p[0], p[1]]), {color: '#fff', weight: 8, opacity: 0.85}));
+    let seg = [[dl[0][0], dl[0][1]]], col = slc(dl[1][3]);
+    for (let i = 1; i < dl.length; i++) {
+      const c = slc(dl[i][3]);
+      if (c !== col) { ly.push(L.polyline(seg, {color: col, weight: 4.5})); seg = [seg[seg.length - 1]]; col = c; }
+      seg.push([dl[i][0], dl[i][1]]);
+    }
+    ly.push(L.polyline(seg, {color: col, weight: 4.5}));
+    ll.push(...dl.map(p => [p[0], p[1]]));
+  }
+  ly.push(L.marker([t.thLat, t.thLon], {icon: L.divIcon({className: '', html: '<div class="thpin">P</div>', iconSize: [22, 22]}), title: t.thName}));
+  selLayer = L.layerGroup(ly).addTo(map);
+  if (fit) map.fitBounds(L.latLngBounds(ll).pad(0.2), {maxZoom: 14});
+}
+
+/* ---------- detail ---------- */
+function compass(asp) {
+  const seg = ASP.map((a, i) => { const a0 = (i * 45 - 22.5 - 90) * Math.PI / 180, a1 = (i * 45 + 22.5 - 90) * Math.PI / 180, r = 40;
+    const on = asp.includes(a);
+    return `<path d="M50 50 L${50 + r * Math.cos(a0)} ${50 + r * Math.sin(a0)} A${r} ${r} 0 0 1 ${50 + r * Math.cos(a1)} ${50 + r * Math.sin(a1)}Z" fill="${on ? 'var(--acc)' : 'var(--soft)'}" stroke="var(--panel)" stroke-width="1.5"/>`; }).join('');
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Orientations : ${asp.map(a => ASPFR[a]).join(', ')}">${seg}<text x="50" y="8" text-anchor="middle" font-size="9" font-weight="700" fill="var(--ink)">N</text></svg>`;
+}
+let ros = [];
+function drawProfile(s, P, colored, label) {
+  if (!s || !P || P.length < 2) return;
+  const draw = () => {
+    const W = s.clientWidth, H = s.clientHeight; if (!W) return;
+    const d1 = P[P.length - 1][0] || 0.001, e0 = Math.min(...P.map(p => p[1])), e1 = Math.max(...P.map(p => p[1]));
+    const pad = {l: 44, r: 10, t: 12, b: 24}, lo = Math.floor((e0 - 40) / 100) * 100, hi = Math.ceil((e1 + 40) / 100) * 100;
+    const x = d => pad.l + d / d1 * (W - pad.l - pad.r), y = e => pad.t + (1 - (e - lo) / (hi - lo)) * (H - pad.t - pad.b);
+    const pt = p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`;
+    const step = (hi - lo) > 1200 ? 400 : (hi - lo) > 600 ? 200 : 100; let g = '';
+    for (let e = lo; e <= hi; e += step) g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(e)}" y2="${y(e)}" stroke="var(--line)"/><text x="${pad.l - 6}" y="${y(e) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${e}</text>`;
+    const km = d1 > 8 ? 2 : d1 > 1.5 ? 1 : 0.5; for (let d = km; d < d1 - km / 3; d += km) g += `<text x="${x(d)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mute)">${d} km</text>`;
+    const pts = P.map(pt).join(' ');
+    let lineSvg = '';
+    if (colored) {
+      let seg = [P[0]], col = slc(P[1][2] || 0);
+      for (let i = 1; i < P.length; i++) { const c = slc(Math.max(P[i][2] || 0, P[i - 1][2] || 0));
+        if (c !== col) { lineSvg += `<polyline points="${seg.map(pt).join(' ')}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linejoin="round"/>`; seg = [seg[seg.length - 1]]; col = c; }
+        seg.push(P[i]); }
+      lineSvg += `<polyline points="${seg.map(pt).join(' ')}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linejoin="round"/>`;
+    } else lineSvg = `<polyline points="${pts}" fill="none" stroke="var(--acc)" stroke-width="2.2"/>`;
+    const top = P.reduce((a, p) => p[1] > a[1] ? p : a, P[0]);
+    s.innerHTML = `${g}<polygon points="${x(0)},${y(lo)} ${pts} ${x(d1)},${y(lo)}" fill="${colored ? 'var(--ink)' : 'var(--acc)'}" opacity="${colored ? .07 : .14}"/>${lineSvg}
+      <text x="${Math.min(Math.max(x(top[0]), pad.l + 30), W - pad.r - 30)}" y="${y(top[1]) - 4}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${Math.round(top[1])} m${label ? ' · ' + label : ''}</text>`;
+  };
+  const ro = new ResizeObserver(draw); ro.observe(s); ros.push(ro); draw();
+}
+const fmtH = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const fmtT = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+function munter(t, pace) {
+  const up = (t.dist + t.gain / 100) / pace;
+  const dd = t.dSame || !t.dDist ? t.dist : t.dDist;
+  const down = (dd + t.gain / 100) / 10;
+  return {up, down};
+}
+function tzOff(d) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: 'America/Denver', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'})
+    .formatToParts(d).map(x => [x.type, x.value]));
+  return Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - d.getTime()) / 60000);
+}
+function sunTimes(dateStr, lat, lon) {
+  const [Y, M, D] = dateStr.split('-').map(Number), r = Math.PI / 180;
+  const jd = Date.UTC(Y, M - 1, D, 12) / 864e5 + 2440587.5;
+  const n = Math.round(jd - 2451545 + 0.0008), Js = n - lon / 360;
+  const Ma = (357.5291 + 0.98560028 * Js) % 360, C = 1.9148 * Math.sin(Ma * r) + 0.02 * Math.sin(2 * Ma * r) + 0.0003 * Math.sin(3 * Ma * r);
+  const lam = (Ma + C + 180 + 102.9372) % 360, Jt = 2451545 + Js + 0.0053 * Math.sin(Ma * r) - 0.0069 * Math.sin(2 * lam * r);
+  const dec = Math.asin(Math.sin(lam * r) * Math.sin(23.4397 * r));
+  const w = Math.acos((Math.sin(-0.833 * r) - Math.sin(lat * r) * Math.sin(dec)) / (Math.cos(lat * r) * Math.cos(dec))) / r;
+  const toLoc = J => { const d = new Date((J - 2440587.5) * 864e5); return (d.getUTCHours() * 60 + d.getUTCMinutes() + tzOff(d) + 1440) % 1440; };
+  return {rise: toLoc(Jt - w / 360), set: toLoc(Jt + w / 360)};
+}
+const SPRING_TOP = {E: 570, NE: 570, SE: 630, S: 660, SW: 720, W: 750, NW: 720, N: 600};
+let plan = Object.assign({pace: 4, pause: 30, date: '', start: ''}, store.get('plan', {}));
+function renderPlan(t) {
+  const box = $('#plan'); if (!box) return;
+  const date = plan.date && plan.date >= dayKey() ? plan.date : dayKey();
+  const mo = +date.slice(5, 7), spring = mo >= 3 && mo <= 6, winter = mo === 12 || mo <= 2;
+  const {up, down} = munter(t, plan.pace), pause = plan.pause / 60, tot = up + down + pause;
+  const sun = sunTimes(date, t.thLat, t.thLon), asp = t.aspects[0];
+  let rec, why;
+  if (spring) {
+    rec = Math.round((SPRING_TOP[asp] - up * 60 - pause * 30) / 15) * 15;
+    why = asp === 'N' || asp === 'NE' || asp === 'NW'
+      ? `Printemps, versant ${ASPFR[asp]} : la neige y reste souvent froide (poudreuse ou dure) ; partez tôt pour traverser les pentes ensoleillées de l'approche avant le réchauffement.`
+      : `Printemps, versant ${ASPFR[asp]} : viser le sommet vers ${fmtT(SPRING_TOP[asp])} pour skier la neige transformée au bon moment (est le plus tôt, ouest le plus tard). Quittez les pentes exposées au soleil dès que la neige devient lourde ou que des boules roulent.`;
+    rec = Math.max(rec, sun.rise - 60);
+  } else {
+    rec = Math.round(Math.max(sun.rise - 15, 6 * 60 + 30) / 15) * 15;
+    why = winter ? `Hiver : jour court (${fmtT(sun.rise)} – ${fmtT(sun.set)}). Départ à l'aube pour garder de la marge avant la nuit.` : 'Hors saison habituelle : vérifiez l\'enneigement.';
+  }
+  const start = plan.start ? (+plan.start.slice(0, 2) * 60 + +plan.start.slice(3, 5)) : rec;
+  const atTop = start + (up + pause / 2) * 60, back = start + tot * 60, leave = start - t.drive - 10;
+  const late = back > sun.set - 30, dark = start < sun.rise - 35;
+  const road = ['Little Cottonwood', 'Big Cottonwood', 'Brighton'].includes(t.reg)
+    ? `<p class="note">Les routes des Cottonwoods ferment parfois le matin pour le déclenchement préventif des avalanches, et la neige impose souvent pneus hiver / 4×4 : vérifiez <a href="https://udottraffic.utah.gov" target="_blank" rel="noopener">UDOT Traffic ↗</a>.</p>` : '';
+  box.innerHTML = `<div class="in">
+     <label>Date<input type="date" id="pDate" value="${date}" min="${dayKey()}"></label>
+     <label>Rythme de montée<select id="pPace">${[[3,'Tranquille (≈ 300 m/h)'],[4,'Standard (≈ 400 m/h)'],[5.5,'Rapide (≈ 550 m/h)']].map(([v, l]) => `<option value="${v}"${+plan.pace === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+     <label>Pauses et transitions<select id="pPause">${[0, 15, 30, 45, 60, 90].map(v => `<option value="${v}"${+plan.pause === v ? ' selected' : ''}>${v} min</option>`).join('')}</select></label>
+     <label>Départ à pied<input type="time" id="pStart" value="${plan.start || ''}" placeholder="${fmtT(rec)}"></label>
+    </div>
+    <div class="tl">
+     <span>Partir de SLC</span><b>${fmtT(leave)}</b>
+     <span>Départ à pied${plan.start ? '' : ' (conseillé)'}</span><b>${fmtT(start)}</b>
+     <span>Sommet vers</span><b>${fmtT(atTop)}</b>
+     <span>Retour au parking</span><b>${fmtT(back)}</b>
+     <span>Durée totale</span><b>${fmtH(tot)} <span class="note">(montée ${fmtH(up)}, descente ${fmtH(down)}, pauses ${plan.pause} min)</span></b>
+     <span>Soleil</span><b>${fmtT(sun.rise)} – ${fmtT(sun.set)}</b>
+    </div>
+    <p class="note" style="margin:0">${esc(why)}${plan.start ? ` Heure conseillée : ${fmtT(rec)}.` : ''}</p>
+    ${late ? `<p class="tip" style="margin:0">Retour estimé après ${fmtT(sun.set - 30)} : partez plus tôt ou raccourcissez.</p>` : ''}
+    ${dark ? `<p class="note" style="margin:0">Départ avant le jour : frontale nécessaire.</p>` : ''}${road}`;
+  const set = (k, v) => { plan[k] = v; store.set('plan', plan); renderPlan(t); };
+  $('#pDate').onchange = e => set('date', e.target.value);
+  $('#pPace').onchange = e => set('pace', +e.target.value);
+  $('#pPause').onchange = e => set('pause', +e.target.value);
+  $('#pStart').onchange = e => set('start', e.target.value);
+}
+function plansB(t) {
+  const lim = limitFor(t), ur = o => o.uac ? UACCOL[o.uac[0]][1] : 2.5;
+  const c = T.filter(o => o.id !== t.id && !o.custom).map(o => ({o, d: hav(t.thLat, t.thLon, o.thLat, o.thLon), same: o.thName === t.thName}))
+    .filter(x => x.d <= 12 && (x.o.ates < t.ates || (x.o.ates === t.ates && ur(x.o) < ur(t)) || (t.ates === 1 && x.o.ates === 1)))
+    .sort((a, b) => (a.o.ates > lim) - (b.o.ates > lim) || b.same - a.same || a.o.ates - b.o.ates || ur(a.o) - ur(b.o) || a.d - b.d).slice(0, 4);
+  if (!c.length) return '<p class="note">Pas d\'alternative moins exposée répertoriée à proximité. Plan B : renoncer au sommet et redescendre par la montée, en restant en forêt et sous 30°.</p>';
+  return `<div class="alts">${c.map(({o, d, same}) => `<button class="alt" type="button" data-go="${o.id}"><span><b>${esc(o.name)}</b></span><span class="ates">${sym(o.ates)}${ATESN[o.ates]}</span>
+    <small>${same ? 'Même parking' : `Départ à ${d < 1 ? 'moins d\'1' : Math.round(d)} km`} · ${o.gain} m D+ · ${esc(o.aspects.map(a => ASPFR[a]).join(' '))}${o.uac ? ' · cote UAC ' + UACCOL[o.uac[0]][0] : ''}${o.ates > lim ? ' · encore trop exposé au danger choisi' : ''}</small></button>`).join('')}</div>`;
+}
+function renderDanger(t) {
+  const el = $('#dDanger'); if (!el || !t) return;
+  const r = regionOf(t), f = fresh(r), d = dangerFor(t), lim = maxAtes(d);
+  if (!d) { el.innerHTML = `<span>Danger du jour non renseigné.</span><a href="https://utahavalanchecenter.org/forecast/${r}" target="_blank" rel="noopener">Bulletin UAC ${UACN[r] || r} ↗</a>`; return; }
+  el.innerHTML = `<span>Danger ${st.danger === -1 ? 'UAC ' + (UACN[r] || r) + (f && f.issued ? ' (' + esc(f.issued) + ')' : '') : 'choisi'} :</span><span class="lv d${d}">${d} ${DNAME[d]}</span>
+    <span>${t.ates > lim ? '<b style="color:var(--warn)">terrain plus exposé que conseillé ce jour — voir plans B</b>' : 'terrain compatible avec la règle de tri (ATES ≤ ' + lim + ')'}</span>`;
+}
+function openTour(id, fromHash) {
+  setTimeout(() => { if (gps.id !== null) gpsRender(); }, 0);
+  const t = byId[id]; if (!t) return;
+  selId = id; if (!fromHash && location.hash !== '#' + id) history.replaceState(null, '', '#' + id);
+  const uac = regionOf(t);
+  const gq = encodeURIComponent(t.name + ' backcountry ski Utah');
+  const hasD = t.dline && t.dline.length > 1 && !t.dSame;
+  const steep = !t.custom && hasD && t.dDemMax >= t.slope + 8;
+  const nc = !t.custom && (!t.src || !t.src.length);
+  const {up, down} = munter(t, plan.pace);
+  const d = $('#detail');
+  d.innerHTML = `<div class="dhead"><button class="btn" type="button" id="back">← Liste</button><span style="flex:1"></span>
+    <button class="btn" type="button" id="toMap">Carte</button>
+    <button class="star" type="button" id="dfav" aria-pressed="${favs.has(id)}" aria-label="Favori" style="margin:0">★</button></div>
+   <div class="dbody">
+    <div><div class="note">${esc(t.reg)} · départ ${esc(t.thName)} · ${t.drive} min depuis SLC</div><h2>${esc(t.name)}</h2>
+     <div class="row" style="margin-top:8px"><span class="ates">${sym(t.ates)}ATES ${t.ates} · ${ATESN[t.ates]}</span><span class="aes">${stars(t.aes)}</span>${uacBadge(t)}
+      ${t.season ? `<span class="badge">Saison : ${esc(t.season)}</span>` : ''}${nc ? '<span class="badge nc" title="Aucun topo trouvé en ligne pour recouper cette fiche">Non recoupé</span>' : ''}${t.custom ? '<span class="badge">Trace importée</span>' : ''}</div></div>
+    <div class="uacbox" id="dDanger"></div>
+    <div class="kpis">
+     <div class="kpi"><b>${t.gain} m</b><span>Dénivelé positif${t.regain ? ` (dont ${t.regain} m de remontée en boucle)` : ''}${t.gainDem && Math.abs(t.gainDem - t.gain) >= 40 ? ` (calcul MNT ${t.gainDem} m)` : ''}</span></div>
+     <div class="kpi"><b>${slopeTxt(t)}</b><span>Pente max${t.custom ? ' (carte des pentes)' : ' (topo)'}</span></div>
+     <div class="kpi"><b>${esc(t.grade || '–')}</b><span>Cotation ski</span></div>
+     <div class="kpi"><b>${t.topElev} m</b><span>${esc(t.top)}</span></div>
+     <div class="kpi"><b>${t.thElev} m</b><span>Altitude de départ</span></div>
+     <div class="kpi"><b>${fmtH(up + down)}</b><span>Durée estimée (Munter)</span></div>
+     <div class="kpi"><b>${t.dist} km</b><span>Montée</span></div>
+     <div class="kpi"><b>${t.dSame ? t.dist : (t.dDist || '–')} km</b><span>Descente${t.dSame ? ' (même itinéraire)' : ''}</span></div>
+     <div class="kpi"><b>${hasD && t.dDemMax ? t.dDemMax + '°' : '–'}</b><span>Pente MNT le long de la descente</span></div>
+    </div>
+    <div><h3>Profil de la montée</h3><div class="fig"><svg id="prof" role="img" aria-label="Profil altimétrique de la montée"></svg></div></div>
+    <div><h3>Descente</h3>
+     <div class="aspect">${compass(t.aspects)}<div>${t.lines && t.lines.length ? t.lines.map(esc).join('<br>') : '<span class="note">—</span>'}</div></div>
+     ${hasD ? `<div class="fig" style="margin-top:10px"><svg id="dprof" role="img" aria-label="Profil de la descente coloré selon la pente"></svg></div>
+     <div class="dleg">${SLC.map(([m, c], i) => `<span><i style="background:${c}"></i>${i ? SLC[i - 1][0] : 0}${m < 999 ? '–' + m : '+'}°</span>`).join('')}</div>
+     <p class="note">${t.custom ? 'Pente du terrain lue sur la carte des pentes le long de votre trace.' : t.regain ? 'Boucle tracée sur le relief à partir de la description du topo : descentes, banquette et remontée à peaux comprises (tracé indicatif). Pente du terrain sous la ligne (MNT ≈ 10 m, couloirs étroits sous-estimés).' : 'Ligne de descente calculée : plus grande pente dans l\'orientation principale, puis retour au parking. Pente du terrain sous la ligne (MNT ≈ 10 m, couloirs étroits sous-estimés).'}</p>
+     ${steep ? '<p class="tip">Le tracé automatique côtoie du terrain bien plus raide que la ligne décrite (barres, couloirs) : suivez la ligne du topo, pas la trace.</p>' : ''}`
+     : `<p class="note">${t.dSame ? 'Descente par l\'itinéraire de montée.' : 'Pas de trace de descente.'}</p>`}
+    </div>
+    ${t.topo ? `<div class="prose"><h3>Topo</h3><p>${esc(t.topo)}</p>${t.tips ? `<p class="tip">${esc(t.tips)}</p>` : ''}</div>` : ''}
+    ${t.custom ? '' : `<div><h3>Départ et stationnement</h3><p><b>${esc(t.thName)}</b> · ${t.thElev} m · <a href="https://www.google.com/maps/search/?api=1&query=${t.thLat},${t.thLon}" target="_blank" rel="noopener">Itinéraire routier ↗</a></p>
+     ${resortsCrossed(t).length ? `<p class="tip">La trace passe dans le périmètre du domaine skiable de ${resortsCrossed(t).map(r => esc(r[0])).join(', ')} (contour OpenStreetMap, qui peut inclure des zones non exploitées) : montée soumise au règlement de la station (titre ou inscription, itinéraires imposés, horaires) ; ne jamais franchir une corde ou une porte fermée. <a href="${resortsCrossed(t)[0][1] || 'https://utahavalanchecenter.org/education/resort-uphill-travel-policies'}" target="_blank" rel="noopener">Règlement ↗</a></p>` : ''}
+     ${busNear(t).length ? `<p>Bus : ${busNear(t).map(o => `${esc(o.s[0])} à ${o.d < 1 ? Math.round(o.d * 100) * 10 + ' m' : o.d.toFixed(1) + ' km'} ${o.s[3].map(rtBadge).join('')}`).join(' · ')}</p>` : ''}
+     ${t.thNote ? `<p class="note">${esc(t.thNote)}${t.thSrc ? ` <a href="${esc(t.thSrc)}" target="_blank" rel="noopener">Source ↗</a>` : ''}</p>` : ''}
+     ${['Little Cottonwood', 'Big Cottonwood', 'Brighton'].includes(t.reg) ? `<p class="tip">Cottonwoods en hiver : réservations de parking le week-end et les jours fériés (stations, Grizzly Gulch, bords de route au-dessus de Willow Heights), vignette Forest Service aux parkings de Mill D et des Spruces. Arrivez tôt ou prenez le bus UTA. <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noopener">UDOT Cottonwood Canyons ↗</a></p>` : ''}</div>`}
+    <div><h3>Planifier la sortie</h3><div class="plan" id="plan"></div></div>
+    <div><h3>Plans B moins exposés</h3>${plansB(t)}</div>
+    <div><h3>Trace GPS</h3><p class="note">${t.custom ? 'Votre trace importée.' : 'Montée et descente indicatives, générées depuis le relief. À vérifier sur une carte avant usage.'}</p>
+     <div class="btns"><button class="btn pri" type="button" id="gpxDl">Télécharger GPX</button><button class="btn" type="button" id="gpxCp">Copier le GPX</button></div></div>
+    ${t.src && t.src.length ? `<div><h3>Sources consultées</h3><ul class="src">${t.src.map(([l, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(l)}</a></li>`).join('')}</ul>
+      <p class="note">Dénivelé, orientations, ligne et cote UAC recoupés avec ces topos.</p></div>` : ''}
+    <div><h3>Liens</h3><div class="links">
+     <a href="https://utahavalanchecenter.org/forecast/${uac}" target="_blank" rel="noopener">Bulletin avalanche UAC – ${UACN[uac] || uac} <small>utahavalanchecenter.org ↗</small></a>
+     <a href="https://forecast.weather.gov/MapClick.php?lat=${t.topLat}&lon=${t.topLon}" target="_blank" rel="noopener">Météo au sommet (NWS) <small>weather.gov ↗</small></a>
+     <a href="https://caltopo.com/map.html#ll=${t.topLat},${t.topLon}&z=14&b=t&o=sf&n=0.4" target="_blank" rel="noopener">Carte des pentes CalTopo <small>caltopo.com ↗</small></a>
+     <a href="https://www.google.com/maps/dir/?api=1&destination=${t.thLat},${t.thLon}" target="_blank" rel="noopener">Itinéraire routier jusqu'au départ <small>Google Maps ↗</small></a>
+     <a href="https://udottraffic.utah.gov" target="_blank" rel="noopener">État des routes (fermetures canyons) <small>udottraffic.utah.gov ↗</small></a>
+     ${t.custom ? '' : `<a href="https://www.google.com/search?q=${gq}" target="_blank" rel="noopener">Topos et sorties récentes <small>recherche web ↗</small></a>`}
+    </div></div>
+    <div><h3>Mon carnet</h3>
+     <div class="btns" style="margin-bottom:8px"><button class="btn" type="button" id="doneBtn">${done[id] ? '✓ Faite le ' + esc(done[id]) + ' — annuler' : 'Marquer comme faite'}</button>
+      ${t.custom ? '<button class="btn" type="button" id="delBtn">Supprimer cette trace</button>' : ''}</div>
+     <textarea id="noteTx" placeholder="Notes perso : conditions, horaires, variantes…">${esc(notes[id] || '')}</textarea>
+     <p class="note">Enregistré sur cet appareil uniquement.</p></div>
+   </div>`;
+  d.hidden = false; d.scrollTop = 0;
+  $('#back').onclick = closeTour;
+  $('#toMap').onclick = () => { setView('map'); showRoute(t, true); };
+  $('#dfav').onclick = e => { favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favs', [...favs]); e.currentTarget.setAttribute('aria-pressed', favs.has(id)); update(); };
+  $('#gpxDl').onclick = () => dlGpx([t], slug(t.name));
+  $('#gpxCp').onclick = () => navigator.clipboard.writeText(gpx([t])).then(() => toast('GPX copié'), () => toast('Copie refusée par le navigateur'));
+  $('#doneBtn').onclick = () => { if (done[id]) delete done[id]; else { const n = new Date(); done[id] = n.toLocaleDateString('fr-FR'); } store.set('done', done); openTour(id, true); update(); };
+  $('#noteTx').oninput = e => { notes[id] = e.target.value; store.set('notes', notes); };
+  d.querySelectorAll('[data-go]').forEach(b => b.onclick = () => openTour(b.dataset.go));
+  const del = $('#delBtn'); if (del) del.onclick = () => { if (!confirm('Supprimer « ' + t.name + ' » de cet appareil ?')) return;
+    custom = custom.filter(c => c.id !== id); store.set('custom', custom); removeFromMap(id); setData(); renderRegChips(); closeTour(); toast('Trace supprimée'); };
+  ros.forEach(r => r.disconnect()); ros = [];
+  drawProfile($('#prof'), t.profile, false);
+  if (hasD) drawProfile($('#dprof'), t.dprofile, true);
+  renderDanger(t); renderPlan(t);
+  if (map) { showRoute(t, true); }
+  update();
+}
+function closeTour() {
+  setTimeout(() => { if (gps.id !== null) gpsRender(); }, 0);
+  selId = null; $('#detail').hidden = true; if (selLayer) { selLayer.remove(); selLayer = null; }
+  history.replaceState(null, '', location.pathname + location.search); update();
+}
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (byId[h]) openTour(h, true); else if (selId) closeTour(); });
+
+/* ---------- import GPX ---------- */
+const spix = {};
+async function slopeSampler() {
+  const idx = (await getIndex()).s;
+  const ll2t = (la, lo, z) => { const n = 2 ** z, x = (lo + 180) / 360 * n, s = Math.sin(la * Math.PI / 180), y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n; return [x, y]; };
+  const data = async name => { if (!spix[name]) { const im = await atlas(name), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0); spix[name] = {w: im.width, d: x.getImageData(0, 0, im.width, im.height).data}; } return spix[name]; };
+  const CL = [[255, 214, 64, 30], [255, 140, 40, 35], [230, 50, 40, 40], [160, 30, 120, 45], [70, 30, 90, 50]];
+  return async (la, lo) => {
+    for (const z of [14, 13, 12]) {
+      const [fx, fy] = ll2t(la, lo, z), e = idx[`${z}/${Math.floor(fx)}/${Math.floor(fy)}`]; if (!e) continue;
+      const A = await data(e[0]), px = e[1] * 256 + Math.floor((fx % 1) * 256), py = e[2] * 256 + Math.floor((fy % 1) * 256);
+      let mx = 0; const r = z === 14 ? 1 : 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+        const xx = Math.min(e[1] * 256 + 255, Math.max(e[1] * 256, px + dx)), yy = Math.min(e[2] * 256 + 255, Math.max(e[2] * 256, py + dy)), o = (yy * A.w + xx) * 4;
+        if (A.d[o + 3] < 128) continue;
+        const c = CL.reduce((b, k) => { const dd = Math.abs(k[0] - A.d[o]) + Math.abs(k[1] - A.d[o + 1]) + Math.abs(k[2] - A.d[o + 2]); return dd < b[0] ? [dd, k[3]] : b; }, [1e9, 0]);
+        mx = Math.max(mx, c[1]);
+      }
+      return mx;
+    }
+    return null;
+  };
+}
+async function demElev(pts) {
+  const z = 12, cache = {};
+  const tileImg = (x, y) => cache[x + '/' + y] || (cache[x + '/' + y] = new Promise((res, rej) => { const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.drawImage(im, 0, 0); res(g.getImageData(0, 0, 256, 256).data); };
+    im.onerror = rej; im.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`; }));
+  for (const p of pts) {
+    const n = 2 ** z, fx = (p[1] + 180) / 360 * n, s = Math.sin(p[0] * Math.PI / 180), fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    const d = await tileImg(Math.floor(fx), Math.floor(fy)), o = (Math.floor((fy % 1) * 256) * 256 + Math.floor((fx % 1) * 256)) * 4;
+    p[2] = d[o] * 256 + d[o + 1] + d[o + 2] / 256 - 32768;
+  }
+}
+let imported = null;
+function parseGpx(text) {
+  const x = new DOMParser().parseFromString(text, 'application/xml');
+  if (x.getElementsByTagName('parsererror').length) throw new Error('Fichier GPX illisible');
+  const get = n => [...x.getElementsByTagNameNS('*', n)];
+  let pts = get('trkpt'); if (!pts.length) pts = get('rtept');
+  pts = pts.map(p => { const e = p.getElementsByTagNameNS('*', 'ele')[0]; return [+p.getAttribute('lat'), +p.getAttribute('lon'), e ? parseFloat(e.textContent) : NaN]; })
+    .filter(p => isFinite(p[0]) && isFinite(p[1]) && Math.abs(p[0]) <= 90);
+  if (pts.length < 5) throw new Error('Aucune trace trouvée dans ce fichier');
+  const nm = get('name')[0];
+  return {pts, name: nm ? nm.textContent.trim().slice(0, 80) : ''};
+}
+async function analyse(file) {
+  const {pts: raw, name} = parseGpx(await file.text());
+  let pts = [raw[0]];
+  for (const p of raw.slice(1)) { const q = pts[pts.length - 1]; if (hav(q[0], q[1], p[0], p[1]) >= 0.012) pts.push(p); }
+  if (pts.length > 1500) { const k = Math.ceil(pts.length / 1500); pts = pts.filter((_, i) => i % k === 0 || i === pts.length - 1); }
+  if (pts.some(p => !isFinite(p[2]))) {
+    if (window.claude || !navigator.onLine) throw new Error('Cette trace n\'a pas d\'altitudes : importez-la depuis la version hébergée, en ligne, pour les lire sur le relief');
+    await demElev(pts);
+  }
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hav(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+  const sm = pts.map((p, i) => { let a = 0, n = 0; for (let j = i; j >= 0 && cum[i] - cum[j] <= 0.04; j--) { a += pts[j][2]; n++; }
+    for (let j = i + 1; j < pts.length && cum[j] - cum[i] <= 0.04; j++) { a += pts[j][2]; n++; } return a / n; });
+  let gain = 0, ref = sm[0];
+  for (const e of sm) { if (e > ref + 4) { gain += e - ref; ref = e; } else if (e < ref - 4) ref = e; }
+  const ti = sm.indexOf(Math.max(...sm));
+  const downKm = cum[cum.length - 1] - cum[ti], dSame = downKm < 0.3 || pts.length - ti < 4;
+  const sample = await slopeSampler().catch(() => null);
+  const slopes = []; const dpts = dSame ? pts.slice(0, ti + 1).reverse() : pts.slice(ti);
+  if (sample) for (const p of dpts) slopes.push(await sample(p[0], p[1]));
+  const known = slopes.filter(s => s != null);
+  let k = 1; while (k < dpts.length - 1 && hav(dpts[0][0], dpts[0][1], dpts[k][0], dpts[k][1]) < 0.25) k++;
+  const asp = ASP[Math.round(brng(dpts[0][0], dpts[0][1], dpts[k][0], dpts[k][1]) / 45) % 8];
+  const thin = (arr, n) => arr.length <= n ? arr : arr.filter((_, i) => i % Math.ceil(arr.length / n) === 0 || i === arr.length - 1);
+  const r1 = v => Math.round(v * 1e5) / 1e5;
+  const upPts = pts.slice(0, ti + 1);
+  const dc = [0]; for (let i = 1; i < dpts.length; i++) dc.push(dc[i - 1] + hav(dpts[i - 1][0], dpts[i - 1][1], dpts[i][0], dpts[i][1]));
+  const sl = i => slopes[i] == null ? 0 : slopes[i] ? slopes[i] + 2 : 20;
+  const dline = dSame ? [] : thin(dpts.map((p, i) => [r1(p[0]), r1(p[1]), Math.round(p[2]), sl(i)]), 400);
+  return {name, asp, t: {
+    custom: true, reg: 'Mes traces', thName: 'Début de la trace', thLat: r1(pts[0][0]), thLon: r1(pts[0][1]), thElev: Math.round(sm[0]),
+    top: 'Point haut', topLat: r1(pts[ti][0]), topLon: r1(pts[ti][1]), topElev: Math.round(sm[ti]),
+    gain: Math.round(gain / 10) * 10, dist: Math.round(cum[ti] * 10) / 10,
+    line: thin(upPts.map((p, i) => [r1(p[0]), r1(p[1]), Math.round(sm[i])]), 400),
+    profile: thin(upPts.map((p, i) => [Math.round(cum[i] * 1000) / 1000, Math.round(sm[i])]), 150),
+    dline, dprofile: dSame ? [] : thin(dpts.map((p, i) => [Math.round(dc[i] * 1000) / 1000, Math.round(p[2]), sl(i)]), 150),
+    dDist: dSame ? 0 : Math.round(downKm * 10) / 10, dSame, slope: known.length ? Math.max(...known) : 0, slopeMin: true,
+    dDemMax: known.length ? Math.max(...known) : 0, lines: [], src: [], season: '', tips: '', grade: '', drive: 0
+  }, known: known.length, total: dpts.length};
+}
+function openImport() {
+  imported = null; $('#impForm').reset(); $('#impSum').hidden = true; $('#impSave').disabled = true;
+  $('#impAsp').innerHTML = ASP.map(a => `<option value="${a}">${ASPFR[a]}</option>`).join('');
+  const d = $('#imp'); d.showModal ? d.showModal() : d.setAttribute('open', '');
+}
+async function onFile(f) {
+  if (!f) return;
+  const sum = $('#impSum'); sum.hidden = false; sum.textContent = 'Analyse de la trace…'; $('#impSave').disabled = true;
+  try {
+    const r = await analyse(f); imported = r.t;
+    if (!$('#impName').value) $('#impName').value = r.name || f.name.replace(/\.gpx$/i, '');
+    $('#impAsp').value = r.asp;
+    const sTxt = r.known ? `pente max ≥ ${imported.slope || '< 30'}${imported.slope ? '°' : '°'}` : 'pente non disponible (hors de la zone cartographiée)';
+    sum.innerHTML = `<b>${imported.gain} m D+</b><span>montée ${imported.dist} km</span><span>${imported.dSame ? 'descente par la montée' : 'descente ' + imported.dDist + ' km'}</span><span>${imported.topElev} m au point haut</span><span>${sTxt}</span><span>orientation ${ASPFR[r.asp]}</span>`;
+    $('#impSave').disabled = false;
+  } catch (e) { imported = null; sum.textContent = (e && e.message) || 'Lecture impossible'; }
+}
+$('#impBtn').onclick = openImport;
+$('#impFile').onchange = e => onFile(e.target.files[0]);
+const drop = $('#impDrop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.style.borderColor = 'var(--acc)'; });
+drop.addEventListener('dragleave', () => { drop.style.borderColor = ''; });
+drop.addEventListener('drop', e => { e.preventDefault(); drop.style.borderColor = ''; onFile(e.dataTransfer.files[0]); });
+$('#impCancel').onclick = () => { const d = $('#imp'); d.close ? d.close() : d.removeAttribute('open'); };
+$('#impForm').onsubmit = e => {
+  e.preventDefault(); if (!imported) return;
+  const t = Object.assign({}, imported, {id: 'c-' + Date.now().toString(36), name: $('#impName').value.trim() || 'Ma sortie',
+    ates: +$('#impAtes').value, aes: +$('#impAes').value, grade: $('#impGrade').value.trim(), aspects: [$('#impAsp').value], topo: $('#impTopo').value.trim()});
+  const near = BASE.map(o => [o, hav(o.thLat, o.thLon, t.thLat, t.thLon)]).sort((a, b) => a[1] - b[1])[0];
+  if (near) { t.uacReg = regionOf(near[0]); t.drive = Math.round(near[0].drive + near[1] * 1.6); }
+  custom.push(t);
+  if (!store.set('custom', custom)) { custom.pop(); toast('Stockage plein : trace non enregistrée'); return; }
+  setData(); renderRegChips(); if (map) addToMap(t);
+  $('#impCancel').click(); toast('Sortie ajoutée'); openTour(t.id);
+};
+
+/* ---------- GPX ---------- */
+const slug = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'trace';
+const trk = (name, desc, pts) => `<trk><name>${esc(name)}</name><desc>${esc(desc)}</desc><trkseg>${pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"><ele>${p[2]}</ele></trkpt>`).join('')}</trkseg></trk>`;
+function gpx(list) {
+  const w = [], k = [];
+  list.forEach(t => {
+    w.push(`<wpt lat="${t.thLat}" lon="${t.thLon}"><ele>${t.thElev}</ele><name>${esc('Départ – ' + t.thName)}</name></wpt>`,
+      `<wpt lat="${t.topLat}" lon="${t.topLon}"><ele>${t.topElev}</ele><name>${esc(t.top)}</name></wpt>`);
+    k.push(trk(t.name + ' – montée', 'Montée indicative · ' + t.gain + ' m D+ · ATES ' + t.ates + ' · cot. ' + (t.grade || '–'), t.line));
+    if (t.dline && t.dline.length > 1 && !t.dSame) k.push(trk(t.name + ' – descente', 'Descente indicative · ' + t.aspects.join('/'), t.dline));
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Wasatch Rando" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>Wasatch Rando</name><desc>Traces indicatives générées depuis un modèle de terrain. Ne pas utiliser seules pour la navigation.</desc></metadata>${w.join('')}${k.join('')}</gpx>`;
+}
+function geojson(list) {
+  return JSON.stringify({type: 'FeatureCollection', features: list.flatMap(t => [
+    {type: 'Feature', properties: {name: t.name + ' – montée', gain: t.gain, ates: t.ates, grade: t.grade, stroke: '#1f5bd6'}, geometry: {type: 'LineString', coordinates: t.line.map(p => [p[1], p[0], p[2]])}},
+    ...(t.dline && t.dline.length > 1 && !t.dSame ? [{type: 'Feature', properties: {name: t.name + ' – descente', stroke: '#e63228'}, geometry: {type: 'LineString', coordinates: t.dline.map(p => [p[1], p[0], p[2]])}}] : []),
+    {type: 'Feature', properties: {name: 'Départ – ' + t.thName}, geometry: {type: 'Point', coordinates: [t.thLon, t.thLat]}}])});
+}
+let downloads = null;
+if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+function dlGpx(list, name) {
+  if (window.claude) {
+    if (!downloads) { toast('Téléchargement indisponible ici : utilisez « Copier le GPX »'); return; }
+    downloads.save({filename: name + '.json', data: geojson(list)})
+      .then(() => toast('Trace enregistrée (GeoJSON, importable dans CalTopo / Gaia)'))
+      .catch(e => toast(e && e.code === 'declined' ? 'Téléchargement annulé' : 'Téléchargement impossible : utilisez « Copier le GPX »'));
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([gpx(list)], {type: 'application/gpx+xml'}));
+  a.download = name + '.gpx'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$('#allGpx').onclick = () => dlGpx(visible.length ? visible : T, 'wasatch-rando');
+
+/* ---------- position GPS (fonctionne sans réseau : la puce GPS du téléphone suffit) ---------- */
+const gps = {id: null, follow: true, first: true, mk: null, acc: null, fix: null, err: '', sampler: null, tick: null};
+const SLTXT = {0: '< 30°', 30: '30–35°', 35: '35–40°', 40: '40–45°', 45: '45–50°', 50: '> 50°'};
+function distLine(la, lo, line) {
+  const k = Math.cos(la * Math.PI / 180) * 111320, R = 110950; let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const ax = (line[i - 1][1] - lo) * k, ay = (line[i - 1][0] - la) * R, bx = (line[i][1] - lo) * k, by = (line[i][0] - la) * R;
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, u = L2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / L2)) : 0;
+    best = Math.min(best, Math.hypot(ax + u * dx, ay + u * dy));
+  }
+  return best;
+}
+function fmtD(m) { return m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(1) + ' km'; }
+function gpsSet(state) { const b = $('#gpsBtn'); $('.mapwrap').classList.toggle('gpson', state !== 'off'); b.dataset.s = state; b.setAttribute('aria-pressed', state !== 'off');
+  b.title = {off: 'Ma position (GPS)', wait: 'Recherche du signal GPS… (toucher pour arrêter)', on: 'Recentrer sur ma position', follow: 'Suivi actif (toucher pour arrêter)'}[state]; }
+async function gpsRender() {
+  const box = $('#gpsInfo'); if (gps.id === null) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!gps.fix) { box.innerHTML = esc(gps.err || 'Recherche du signal GPS… À découvert, le premier point peut prendre une minute.'); return; }
+  const c = gps.fix.coords, age = (Date.now() - gps.fix.timestamp) / 1000, la = c.latitude, lo = c.longitude;
+  const parts = [];
+  parts.push(`<b>${c.altitude != null ? Math.round(c.altitude) + ' m' : 'Altitude inconnue'}</b> · précision ±${Math.round(c.accuracy)} m`);
+  try { gps.sampler = gps.sampler || await slopeSampler(); const v = await gps.sampler(la, lo); if (v !== null) parts.push(`Pente ici : ${SLTXT[v]}`); } catch (e) {}
+  const t = selId && byId[selId];
+  if (t) {
+    const du = distLine(la, lo, t.line), dd = t.dline && t.dline.length > 1 && !t.dSame ? distLine(la, lo, t.dline) : Infinity, d = Math.min(du, dd);
+    parts.push(`${d > 150 ? '<span class="w">' : ''}À ${fmtD(d)} de la trace de ${d === du ? 'montée' : 'descente'}${d > 150 ? '</span>' : ''} · ${esc(t.name)}`);
+  } else {
+    let best = null; for (const u of T) { const d = Math.min(distLine(la, lo, u.line), u.dline && u.dline.length > 1 ? distLine(la, lo, u.dline) : Infinity); if (!best || d < best[0]) best = [d, u]; }
+    if (best && best[0] < 5000) parts.push(`Trace la plus proche : ${esc(best[1].name)} à ${fmtD(best[0])}`);
+  }
+  if (age > 60) parts.push(`<span class="w">Dernier point il y a ${Math.round(age / 60)} min${gps.err ? ' : ' + esc(gps.err) : ''}</span>`);
+  box.innerHTML = parts.join('<br>');
+  if (gps.mk) gps.mk.getElement()?.classList.toggle('old', age > 60);
+}
+function gpsFix(p) {
+  gps.fix = p; gps.err = ''; const ll = [p.coords.latitude, p.coords.longitude];
+  if (!gps.mk) {
+    gps.acc = L.circle(ll, {pane: 'gps', radius: p.coords.accuracy, color: '#1a73e8', weight: 1, fillOpacity: 0.12, interactive: false}).addTo(map);
+    gps.mk = L.marker(ll, {pane: 'gps', interactive: false, keyboard: false, icon: L.divIcon({className: 'gpsdot', iconSize: [18, 18]})}).addTo(map);
+  } else { gps.mk.setLatLng(ll); gps.acc.setLatLng(ll).setRadius(p.coords.accuracy); }
+  if (gps.follow) {
+    if (gps.first) map.setView(ll, Math.max(map.getZoom(), 14)); else if (!map.getBounds().pad(-0.25).contains(ll)) map.panTo(ll);
+  }
+  gps.first = false; gpsSet(gps.follow ? 'follow' : 'on'); gpsRender();
+}
+function gpsErr(e) {
+  if (e.code === 1) { gpsStop(); const box = $('#gpsInfo'); box.hidden = false; box.textContent = 'Localisation refusée : autorisez-la pour ce site dans les réglages du navigateur ou du téléphone.'; setTimeout(() => { if (gps.id === null) box.hidden = true; }, 8000); return; }
+  gps.err = e.code === 2 ? 'position indisponible (pas de signal GPS ?)' : 'signal GPS lent, recherche en cours…'; gpsRender();
+}
+function gpsStart() {
+  gps.follow = true; gps.first = true; gps.fix = null; gps.err = ''; gpsSet('wait'); gpsRender();
+  gps.id = navigator.geolocation.watchPosition(gpsFix, gpsErr, {enableHighAccuracy: true, maximumAge: 5000, timeout: 60000});
+  gps.tick = setInterval(gpsRender, 20000);
+}
+function gpsStop() {
+  if (gps.id !== null) navigator.geolocation.clearWatch(gps.id);
+  gps.id = null; clearInterval(gps.tick); [gps.mk, gps.acc].forEach(l => l && l.remove()); gps.mk = gps.acc = gps.fix = null; gpsSet('off'); gpsRender();
+}
+function gpsInit() {
+  const fp = document.permissionsPolicy || document.featurePolicy;
+  const ok = 'geolocation' in navigator && !window.claude && !(fp && fp.allowsFeature && !fp.allowsFeature('geolocation'));
+  if (!ok || !map) return;
+  map.createPane('gps').style.zIndex = 640;
+  $('#gpsBtn').hidden = false;
+  $('#gpsBtn').onclick = () => {
+    if (gps.id === null) return gpsStart();
+    if (!gps.follow && gps.fix) { gps.follow = true; map.setView([gps.fix.coords.latitude, gps.fix.coords.longitude], Math.max(map.getZoom(), 14)); gpsSet('follow'); return; }
+    gpsStop();
+  };
+  map.on('dragstart', () => { if (gps.id !== null && gps.follow) { gps.follow = false; gpsSet(gps.fix ? 'on' : 'wait'); } });
+}
+/* ---------- views, dialog, offline ---------- */
+function setView(v) {
+  $('#app').dataset.view = v;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
+  if (v === 'map') { $('#detail').hidden = true; if (map) setTimeout(() => map.invalidateSize(), 50); }
+  else if (selId) $('#detail').hidden = false;
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setView(b.dataset.v));
+$('#aboutBtn').onclick = () => { const d = $('#about'); d.showModal ? d.showModal() : d.setAttribute('open', ''); };
+$('#aboutClose').onclick = () => { const d = $('#about'); d.close ? d.close() : d.removeAttribute('open'); };
+function net() {
+  const off = !navigator.onLine, sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  $('#net').innerHTML = `<span class="dot${sw ? ' on' : ''}"></span><span>${off ? 'Hors ligne' : 'En ligne'}${sw ? ' · disponible hors ligne' : ''}</span>`;
+}
+window.addEventListener('online', () => { net(); refreshUAC(); }); window.addEventListener('offline', net);
+if ('serviceWorker' in navigator && !window.claude && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => {
+    net(); getIndex().then(ix => new Set([...Object.values(ix.h), ...Object.values(ix.s)].map(e => e[0])).forEach(n => fetch('tiles/' + n).catch(() => {}))).catch(() => {});
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', net);
+}
+net();
+try { initMap(); } catch (e) { $('#map').innerHTML = '<p class="note" style="padding:20px">Carte indisponible.</p>'; }
+try { gpsInit(); } catch (e) {}
+update();
+const h0 = location.hash.slice(1); if (byId[h0]) openTour(h0, true);
+placeNames();
+refreshUAC();
+}
+</script>
+</body>
+</html>
