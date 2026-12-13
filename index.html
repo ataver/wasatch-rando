@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wasatch Rando</title>
-<meta name="claude:search" content="Application de ski de randonnée listant des itinéraires accessibles depuis Salt Lake City (Wasatch, Millcreek, Lone Peak, Timpanogos, Ogden, Wellsvilles, Uintas). On trie et filtre par dénivelé, exposition avalanche (ATES, cote UAC), intérêt esthétique, orientation ; chaque fiche donne un topo recoupé avec ses sources, les profils de montée et de descente colorés par la pente, un planificateur d'horaire, des plans B moins exposés et la trace GPX. Carte avec les noms des sommets, cols et lacs. On peut importer ses propres traces GPX ; carte des pentes utilisable hors ligne.">
+<meta name="claude:search" content="Application de ski de randonnée listant des itinéraires accessibles depuis Salt Lake City (Wasatch, Millcreek, Lone Peak, Timpanogos, Ogden, Wellsvilles, Uintas). On trie et filtre par dénivelé, exposition avalanche (ATES, cote UAC), intérêt esthétique, orientation ; chaque fiche donne un topo recoupé avec ses sources, les profils de montée et de descente colorés par la pente, un planificateur d'horaire, des plans B moins exposés et la trace GPX. Fond de carte topographique façon 1:25 000 (courbes de niveau cotées, forêts, cours d'eau, routes et sentiers) avec les noms des sommets, cols et lacs. On peut importer ses propres traces GPX ; carte des pentes utilisable hors ligne.">
 <meta name="theme-color" content="#17212b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -102,6 +102,7 @@ select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6
 .gpsinfo b{font-size:15px}.gpsinfo .w{color:#c0392b;font-weight:600}
 @media(max-width:600px){.gpsinfo{left:10px;right:10px;top:auto;bottom:48px;max-width:none}.gpson .legend{display:none}}
 .tlg td:first-child{white-space:nowrap;width:48px}
+.legend[hidden]{display:none}
 .legend .sw{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
 .pin{display:grid;place-items:center}
 .pin .sym{width:16px;height:16px;box-shadow:0 0 0 2px #fff,0 1px 4px #0006}
@@ -556,7 +557,8 @@ function addToMap(t) {
 function removeFromMap(id) { if (!map) return; [markers, lines].forEach(o => { if (o[id]) { o[id].remove(); delete o[id]; } }); }
 function initMap() {
   map = L.map('map', {minZoom: 8, maxZoom: 16, zoomSnap: 0.5, maxBounds: [[39.5, -112.6], [42.0, -110.3]], maxBoundsViscosity: 0.8, preferCanvas: false});
-  map.attributionControl.setPrefix('').addAttribution('Relief et courbes : USGS 3DEP / Mapzen Terrain Tiles · Forêts : ESA WorldCover 2021 · Eaux, routes, sentiers : USGS NHD / TNM · Bus : UTA · Domaines : © OpenStreetMap');
+  window.wrMap = map;
+  map.attributionControl.setPrefix('').addAttribution('USGS 3DEP, NHD, TNM · ESA WorldCover · Bus UTA · Domaines © OpenStreetMap');
   new PackLayer({kind: 'h', maxNativeZoom: 15, keepBuffer: 3}).addTo(map);
   const slope = new PackLayer({kind: 's', opacity: 0.5, minZoom: 11, keepBuffer: 3});
   const syncSlope = () => { const on = $('#slopeT').checked; on ? slope.addTo(map) : slope.remove(); $('#legend').hidden = !on; };
