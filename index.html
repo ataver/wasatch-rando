@@ -101,6 +101,7 @@ select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6
 .gpsinfo{position:absolute;left:64px;top:92px;z-index:500;max-width:min(330px,calc(100% - 200px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px;line-height:1.35;box-shadow:0 1px 4px #0002}
 .gpsinfo b{font-size:15px}.gpsinfo .w{color:#c0392b;font-weight:600}
 @media(max-width:600px){.gpsinfo{left:10px;right:10px;top:auto;bottom:48px;max-width:none}.gpson .legend{display:none}}
+.tlg td:first-child{white-space:nowrap;width:48px}
 .legend .sw{display:inline-block;width:18px;height:10px;margin-right:6px;vertical-align:middle;border-radius:2px}
 .pin{display:grid;place-items:center}
 .pin .sym{width:16px;height:16px;box-shadow:0 0 0 2px #fff,0 1px 4px #0006}
@@ -305,6 +306,20 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
  </table>
  <p><b>Filtre « danger du jour »</b> : grise les sorties dont le terrain dépasse ce qui est couramment conseillé (risque 3 marqué → ATES ≤ 2 ; 4 fort → ATES 1 ; 5 très fort → aucune). C'est une aide de tri, pas une décision.</p>
  <p><b>Cote UAC</b> — cote de l'itinéraire publiée par le Utah Avalanche Center (vert → rouge : terrain de plus en plus exposé), quand elle existe : <span class="uac u-green">vert</span> <span class="uac u-yellow">jaune</span> <span class="uac u-orange">orange</span> <span class="uac u-red">rouge</span>.</p>
+ <p><b>Fond de carte topographique</b> (style 1:25 000 au zoom maximal) :</p>
+ <table class="tlg">
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 9 Q17 1 33 7" fill="none" stroke="#c98444" stroke-width="0.8"/><path d="M1 11 Q17 4 33 10" fill="none" stroke="#a8622a" stroke-width="1.6"/></svg></td><td>Courbes de niveau : tous les 10 m au zoom maximal (20 m, 40 m, puis 100 m en dézoomant) ; courbe maîtresse plus épaisse et cotée en mètres tous les 50 m.</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><rect x="1" y="1" width="32" height="10" fill="#c7e5a6"/></svg></td><td>Forêt (ESA WorldCover 2021, 10 m)</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><rect x="1" y="1" width="32" height="10" fill="#c4beb8"/></svg></td><td>Rochers et barres : pentes de plus de 40° environ</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><rect x="1" y="1" width="32" height="10" fill="#a9d4f2" stroke="#2c86cf"/></svg></td><td>Lac, réservoir</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 4h32" stroke="#2c86cf" stroke-width="1.4"/><path d="M1 9h32" stroke="#2c86cf" stroke-width="1" stroke-dasharray="4 2"/></svg></td><td>Cours d'eau permanent / intermittent</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 6h32" stroke="#2a2a2a" stroke-width="6"/><path d="M1 6h32" stroke="#e24a33" stroke-width="4"/></svg></td><td>Autoroute, grande route</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 6h32" stroke="#3a3a3a" stroke-width="5"/><path d="M1 6h32" stroke="#f3b33d" stroke-width="3.5"/></svg></td><td>Route principale</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 6h32" stroke="#4a4a4a" stroke-width="3.4"/><path d="M1 6h32" stroke="#fff" stroke-width="2.2"/></svg></td><td>Route locale, rue, route d'accès</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 6h32" stroke="#222" stroke-width="1.2" stroke-dasharray="5 2.5"/></svg></td><td>Piste (4x4)</td></tr>
+  <tr><td><svg width="34" height="12" viewBox="0 0 34 12" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><path d="M1 6h32" stroke="#1d1d1d" stroke-width="1" stroke-dasharray="2.6 1.8"/></svg></td><td>Sentier</td></tr>
+ </table>
+ <p class="note">Les sentiers et pistes viennent de l'inventaire fédéral (USGS TNM) : incomplet, en particulier pour les sentiers non officiels. Les courbes sont calculées sur un modèle de terrain à ≈ 10 m : les petites barres rocheuses et les corniches n'y figurent pas.</p>
  <p><b>Montée et descente</b> : la montée (bleu) suit le relief en évitant les pentes raides ; la descente (couleurs) suit la ligne de plus grande pente dans l'orientation annoncée, puis rejoint le départ. Couleur = pente du terrain sous la trace : <span class="dleg"><span><i style="background:#2e9e5b"></i>&lt; 25°</span><span><i style="background:#9bc53d"></i>25–30°</span><span><i style="background:#ffd640"></i>30–35°</span><span><i style="background:#ff8c28"></i>35–40°</span><span><i style="background:#e63228"></i>40–45°</span><span><i style="background:#a01e78"></i>≥ 45°</span></span></p>
  <p><b>Planificateur</b> : durée selon la méthode Munter (montée ≈ 4 unités/h, descente ≈ 10 unités/h ; 1 unité = 1 km ou 100 m de dénivelé), lever et coucher du soleil calculés au départ. Les conseils horaires de printemps (neige transformée) dépendent de l'orientation et restent des repères.</p>
  <p><b>Ma position (GPS)</b> : le bouton cible sous le zoom affiche votre position, l'altitude GPS, la pente du terrain sous vos pieds et l'écart à la trace de la sortie ouverte (ou la trace la plus proche). Le GPS du téléphone fonctionne sans réseau ; la carte des pentes et les traces sont en cache. Toucher une fois : suivi ; déplacer la carte suspend le suivi ; toucher à nouveau : recentrer, puis arrêter. Le bouton n'apparaît que si le navigateur autorise la localisation pour cette page (le lecteur d'artefacts de claude.ai la bloque : ouvrez une copie hébergée de l'application). Position indicative : ne remplace ni une carte, ni une boussole, ni un GPS dédié.</p>
@@ -516,7 +531,7 @@ function atlas(name) {
 }
 async function drawTile(kind, c, cv) {
   const ctx = cv.getContext('2d'); const idx = (await getIndex())[kind];
-  for (let z = Math.min(c.z, 14); z >= (kind === 's' ? 12 : 8); z--) {
+  for (let z = Math.min(c.z, kind === 's' ? 14 : 15); z >= (kind === 's' ? 12 : 8); z--) {
     const dz = c.z - z, px = c.x >> dz, py = c.y >> dz, sub = 256 >> dz;
     if (sub < 4) break;
     const e = idx[`${z}/${px}/${py}`]; if (!e) continue;
@@ -541,9 +556,9 @@ function addToMap(t) {
 function removeFromMap(id) { if (!map) return; [markers, lines].forEach(o => { if (o[id]) { o[id].remove(); delete o[id]; } }); }
 function initMap() {
   map = L.map('map', {minZoom: 8, maxZoom: 16, zoomSnap: 0.5, maxBounds: [[39.5, -112.6], [42.0, -110.3]], maxBoundsViscosity: 0.8, preferCanvas: false});
-  map.attributionControl.setPrefix('').addAttribution('Relief : USGS 3DEP / Mapzen Terrain Tiles · Bus : UTA · Domaines : © OpenStreetMap');
-  new PackLayer({kind: 'h', maxNativeZoom: 16, keepBuffer: 3}).addTo(map);
-  const slope = new PackLayer({kind: 's', opacity: 0.55, minZoom: 11, keepBuffer: 3});
+  map.attributionControl.setPrefix('').addAttribution('Relief et courbes : USGS 3DEP / Mapzen Terrain Tiles · Forêts : ESA WorldCover 2021 · Eaux, routes, sentiers : USGS NHD / TNM · Bus : UTA · Domaines : © OpenStreetMap');
+  new PackLayer({kind: 'h', maxNativeZoom: 15, keepBuffer: 3}).addTo(map);
+  const slope = new PackLayer({kind: 's', opacity: 0.5, minZoom: 11, keepBuffer: 3});
   const syncSlope = () => { const on = $('#slopeT').checked; on ? slope.addTo(map) : slope.remove(); $('#legend').hidden = !on; };
   $('#slopeT').onchange = syncSlope; syncSlope();
   [['Salt Lake City', 40.7608, -111.891], ['Ogden', 41.223, -111.9738], ['Provo', 40.2338, -111.6585], ['Park City', 40.6461, -111.498],
