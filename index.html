@@ -86,8 +86,15 @@ select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:6
 .mapwrap{position:relative;min-height:0}
 #map{position:absolute;inset:0;background:#e9e4d8}
 .leaflet-container{font:inherit}
-.mapctl{position:absolute;right:10px;top:10px;z-index:500;display:grid;gap:6px;justify-items:end}
-.mapctl label,.mapctl button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:14px;display:flex;align-items:center;gap:8px;min-height:40px;box-shadow:0 1px 4px #0002}
+.mapctl{position:absolute;right:10px;top:10px;z-index:500;display:grid;gap:8px;justify-items:end}
+.mbtn{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;box-shadow:0 1px 4px #0002;padding:0}
+.mbtn[aria-expanded=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.laypanel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px #0003;padding:6px;display:grid;min-width:200px}
+.laypanel[hidden]{display:none}
+.laypanel label{display:flex;align-items:center;gap:10px;min-height:40px;padding:4px 8px;border-radius:8px;font-size:15px;cursor:pointer}
+.laypanel label:hover{background:var(--soft)}
+.laypanel input{width:18px;height:18px;margin:0}
+.laypanel label[hidden]{display:none}
 .legend{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;display:grid;gap:4px;box-shadow:0 1px 4px #0002}
 .gpsbtn{position:absolute;left:10px;top:92px;z-index:500;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--mute);display:grid;place-items:center;box-shadow:0 1px 4px #0002;padding:0}
 .gpsbtn[hidden],.gpsinfo[hidden]{display:none}
@@ -197,7 +204,6 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
  .hbtn .lg{display:none}.hbtn .sh{display:inline}
  .hbtn{min-height:36px;padding:4px 10px;font-size:14px}
  .legend{bottom:12px}
- .mapctl label,.mapctl button{padding:6px 10px;min-height:36px;font-size:13px}
 }
 @media(max-width:420px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}header h1{font-size:22px}}
 @media(prefers-reduced-motion:no-preference){.card{transition:background .15s}}
@@ -257,12 +263,19 @@ table{border-collapse:collapse;font-size:14px;width:100%}td,th{border-bottom:1px
   <div id="map" aria-label="Carte des sorties"></div>
   <div class="loading" id="loading" hidden>Chargement du relief…</div>
   <div class="mapctl">
-   <label><input type="checkbox" id="slopeT" checked> Pentes ≥30°</label>
-   <label><input type="checkbox" id="routesT" checked> Toutes les traces</label>
-   <label><input type="checkbox" id="namesT" checked> Noms des lieux</label>
-   <label><input type="checkbox" id="resortT" checked> Domaines skiables</label>
-   <label id="busL"><input type="checkbox" id="busT" checked> Arrêts de bus</label>
-   <button type="button" id="fitAll">Vue d'ensemble</button>
+   <button type="button" class="mbtn" id="layBtn" aria-expanded="false" aria-controls="layPanel" title="Calques de la carte" aria-label="Calques de la carte">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 17.5 10 5 10-5" opacity=".55"/></svg>
+   </button>
+   <div class="laypanel" id="layPanel" role="group" aria-label="Calques" hidden>
+    <label><input type="checkbox" id="slopeT" checked> Pentes ≥30°</label>
+    <label><input type="checkbox" id="routesT" checked> Toutes les traces</label>
+    <label><input type="checkbox" id="namesT" checked> Noms des lieux</label>
+    <label><input type="checkbox" id="resortT" checked> Domaines skiables</label>
+    <label id="busL"><input type="checkbox" id="busT" checked> Arrêts de bus</label>
+   </div>
+   <button type="button" class="mbtn" id="fitAll" title="Vue d'ensemble" aria-label="Vue d'ensemble">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+   </button>
   </div>
   <button type="button" class="gpsbtn" id="gpsBtn" data-s="off" aria-pressed="false" title="Ma position (GPS)" aria-label="Ma position (GPS)" hidden>
    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
@@ -1164,6 +1177,14 @@ if ('serviceWorker' in navigator && !window.claude && location.protocol.startsWi
   navigator.serviceWorker.addEventListener('controllerchange', net);
 }
 net();
+/* ---------- calques : panneau repliable, choix mémorisés ---------- */
+const LAYK = ['slopeT', 'routesT', 'namesT', 'resortT', 'busT'];
+try { const v = JSON.parse(localStorage.getItem('wr.layers') || 'null'); if (v) LAYK.forEach(k => { if (k in v) $('#' + k).checked = !!v[k]; }); } catch (e) {}
+LAYK.forEach(k => $('#' + k).addEventListener('change', () => { try { localStorage.setItem('wr.layers', JSON.stringify(Object.fromEntries(LAYK.map(i => [i, $('#' + i).checked])))); } catch (e) {} }));
+function layOpen(open) { $('#layPanel').hidden = !open; $('#layBtn').setAttribute('aria-expanded', open); }
+$('#layBtn').onclick = e => { e.stopPropagation(); layOpen($('#layPanel').hidden); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#layPanel').hidden) { layOpen(false); $('#layBtn').focus(); } });
+document.addEventListener('pointerdown', e => { if (!$('#layPanel').hidden && !e.target.closest('.mapctl')) layOpen(false); });
 try { initMap(); } catch (e) { $('#map').innerHTML = '<p class="note" style="padding:20px">Carte indisponible.</p>'; }
 try { gpsInit(); } catch (e) {}
 update();
